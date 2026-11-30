@@ -70,7 +70,7 @@ try {
   await s.goto(BASE + "/#/course/rajasthani");
   await s.waitForSelector(".course-head"); await wait(500);
   await s.screenshot({ path: `${SHOTS}/course.png` });
-  check("Sample course is labelled as sample", !!(await s.$(".notice.wait")) && (await s.textContent(".notice.wait")).includes("sample"));
+  check("Sample course is labelled as sample", ((await s.textContent(".sample-note").catch(() => "")) || "").toLowerCase().includes("sample"));
   check("Paid lesson is locked for visitors", (await s.$$(".lesson .lock")).length === 6);
   await s.goto(BASE + "/#/learn/rajasthani/l1");
   await s.waitForSelector("#notes-slot .recipe, .vplayer .no-video", { timeout: 15000 });

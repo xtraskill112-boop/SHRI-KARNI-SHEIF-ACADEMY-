@@ -9,7 +9,7 @@ const PAY_STATUS = { approved: ["ok", "Confirmed"], paid: ["ok", "Paid"], pendin
 const payChip = p => { const [cls, label] = PAY_STATUS[p.status] || ["", p.status]; return `<span class="chip dot ${cls}">${label}</span>`; };
 const METHOD = { razorpay: "Online", upi: "UPI", cash: "Cash", other: "Other" };
 const accountTabs = current => `<nav class="tabs-line" aria-label="My account">${[["dashboard", "My classes"], ["payments", "Payments"], ["notifications", "Notifications"], ["profile", "Profile"]].map(([k, label]) => `<a href="#/${k}" ${current === k ? 'aria-current="page"' : ""}>${label}${k === "notifications" && unreadCount() ? ` (${unreadCount()})` : ""}</a>`).join("")}</nav>`;
-const accountPage = (current, title, body) => page(`<div class="wrap" style="padding-bottom:4rem"><div class="page-head"><span class="eyebrow">My account</span><h1>${title}</h1></div>${accountTabs(current)}${body}</div>`);
+const accountPage = (current, title, body) => page(`<div class="wrap desk-body"><div class="page-head"><span class="eyebrow">My account</span><h1>${title}</h1></div>${accountTabs(current)}${body}</div>`);
 const firstPlan = () => { const plans = activePlans(); return plans.find(p => p.tag) || plans[0]; };
 
 /* ---------- dashboard ---------- */
@@ -28,33 +28,39 @@ export function viewDashboard() {
   const pending = S.myPayments.filter(p => p.status === "pending");
   const finished = open.filter(c => c.lessons.length && courseProgress(c).pct === 100);
   const plan = firstPlan();
+  const firstName = esc(fullName.split(" ")[0]);
+  const hour = new Date().getHours();
+  const greet = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const resume = lastCourse && lastLesson && canOpenLesson(lastCourse, lastLesson);
+  const tile = (icon, label, value, cls = "") => `<div class="stat ${cls}"><span class="stat-ic">${ic(icon)}</span><dt>${label}</dt><dd>${value}</dd></div>`;
   return page(`<section class="desk-head"><div class="wrap desk-grid">
-      <div class="desk-hello"><h1>Namaste, <span class="hi">${esc(fullName.split(" ")[0])}</span></h1><p>${open.length ? "Pick up where you left off, or start a new course." : "Watch a free lesson, or join a plan to open every course."}</p>
-        <dl class="stat-row"><div class="stat"><dt>Overall progress</dt><dd class="num">${pct}%</dd></div><div class="stat"><dt>Lessons completed</dt><dd class="num">${doneLessons}/${totalLessons}</dd></div><div class="stat"><dt>Courses open</dt><dd class="num">${open.length}</dd></div><div class="stat"><dt>${access.allUntil ? "Days left" : "Certificates"}</dt><dd class="num">${access.allUntil ? daysLeft : finished.length}</dd></div></dl></div>
-      <div class="pass" aria-label="Your access"><div class="top"><small>Your access</small><span class="state ${!access.blocked && until ? "" : "off"}">${access.blocked ? "Paused" : until ? "Active" : "No plan yet"}</span></div>
-        <div class="who">${esc(fullName)}<small>Student ID SKCA-${S.user.uid.slice(0, 6).toUpperCase()}</small></div>
-        <div class="row"><div><span>Includes</span><b>${access.allUntil ? "All courses" : Object.keys(access.courses).length ? `${Object.keys(access.courses).length} course${Object.keys(access.courses).length > 1 ? "s" : ""}` : "Free lessons"}</b></div><div><span>Valid until</span><b class="num">${until ? (until > 4e12 ? "No end date" : fdate(until)) : "—"}</b></div></div>
-        ${plan && (!until || daysLeft <= 15) && !access.blocked ? `<a class="btn btn-primary btn-sm" href="#/checkout/plan/${esc(plan.id)}">${until ? "Renew access" : "Choose a plan"}</a>` : ""}</div>
+      <div class="desk-hello"><span class="eyebrow">${greet}</span><h1>Namaste, ${firstName}</h1><p>${open.length ? "Pick up where you left off, or start something new." : "Watch a free lesson, or join a plan to open every course."}</p>
+        <dl class="stat-row">${tile("trend", "Overall progress", `${pct}%`, "s1")}${tile("check", "Lessons done", `${doneLessons}<small>/${totalLessons}</small>`, "s2")}${tile("book", "Courses open", open.length, "s3")}${access.allUntil ? tile("cal", "Days left", daysLeft, "s4") : tile("award", "Certificates", finished.length, "s4")}</dl></div>
+      <div class="pass" aria-label="Your access"><div class="top"><small>Membership</small><span class="state ${!access.blocked && until ? "" : "off"}">${access.blocked ? "Paused" : until ? "Active" : "No plan yet"}</span></div>
+        <div class="who">${esc(fullName)}<small>ID SKCA-${S.user.uid.slice(0, 6).toUpperCase()}</small></div>
+        <div class="row"><div><span>Includes</span><b>${access.allUntil ? "All courses" : Object.keys(access.courses).length ? `${Object.keys(access.courses).length} course${Object.keys(access.courses).length > 1 ? "s" : ""}` : "Free lessons"}</b></div><div><span>Valid until</span><b>${until ? (until > 4e12 ? "No end date" : fdate(until)) : "—"}</b></div></div>
+        ${plan && (!until || daysLeft <= 15) && !access.blocked ? `<a class="btn btn-light btn-sm" href="#/checkout/plan/${esc(plan.id)}">${until ? "Renew access" : "Choose a plan"}</a>` : ""}
+        <span class="pass-mark" aria-hidden="true">श्री</span></div>
     </div></section>
-  <div class="wrap" style="padding-bottom:4rem">
+  <div class="wrap desk-body">
     ${accountTabs("dashboard")}
     ${access.blocked ? `<div class="notice bad"><p>${ic("lock")}Your access is paused. Please call the academy on ${esc(prettyPhone(S.settings.phone))}.</p></div>` : ""}
     ${pending.map(p => `<div class="notice wait"><p>${ic("clock")}Your UPI payment of ${inr(p.amount)} for ${esc(p.itemName)} is being checked by the academy. You will get a notification when it is confirmed.</p></div>`).join("")}
     ${!access.blocked && until && until < 4e12 && daysLeft <= 7 ? `<div class="notice wait"><p>${ic("cal")}Your access ends on ${fdate(until)}. Renew before then to keep watching.</p></div>` : ""}
-    ${lastCourse && lastLesson && canOpenLesson(lastCourse, lastLesson) ? `<h2 class="h-sec" style="margin-top:0">Continue</h2>
-      <a class="resume" href="#/learn/${esc(lastCourse.id)}/${esc(lastLesson.id)}"><span class="photo">${cover(lastCourse)}</span><span><b>${esc(lastLesson.t)}</b><small>${esc(lastCourse.title)} · ${courseProgress(lastCourse).pct}% complete</small><span class="progress"><i style="width:${courseProgress(lastCourse).pct}%"></i></span></span><span class="btn btn-primary btn-sm">Resume</span></a>` : ""}
-    <h2 class="h-sec">${open.length ? "Your courses" : "Courses"}</h2>
-    ${open.length ? `<div class="my-list">${open.map(c => courseRow(c)).join("")}</div>`
+    ${resume ? `<h2 class="h-sec">Continue learning</h2>
+      <a class="resume" href="#/learn/${esc(lastCourse.id)}/${esc(lastLesson.id)}"><span class="photo">${cover(lastCourse)}<span class="r-play">${ic("play")}</span></span><span class="r-info"><small>${esc(lastCourse.title)}</small><b>${esc(lastLesson.t)}</b><span class="r-prog"><span class="progress"><i style="width:${courseProgress(lastCourse).pct}%"></i></span><small>${courseProgress(lastCourse).pct}%</small></span></span><span class="btn btn-primary">Resume${ic("arrow")}</span></a>` : ""}
+    <h2 class="h-sec">${open.length ? "My courses" : "Courses"}</h2>
+    ${open.length ? `<div class="my-grid">${open.map(c => courseTile(c)).join("")}</div>`
       : emptyBox("book", "No courses open yet", "Free demo lessons are open to everyone. A plan opens every course.", plan ? `<a class="btn btn-primary" href="#/checkout/plan/${esc(plan.id)}">Choose a plan</a>` : "")}
-    ${finished.length && S.settings.certificates !== false ? `<h2 class="h-sec">Certificates</h2><div class="my-list">${finished.map(c => `<a class="my-row" href="#/certificate/${esc(c.id)}"><span class="photo">${cover(c)}</span><span><b>${esc(c.title)}</b><small>Course completed</small></span><span class="prog"><small>Download certificate</small></span>${ic("arrow")}</a>`).join("")}</div>` : ""}
-    ${locked.length ? `<h2 class="h-sec">Other courses</h2><div class="my-list">${locked.map(c => courseRow(c, true)).join("")}</div>` : ""}
+    ${finished.length && S.settings.certificates !== false ? `<h2 class="h-sec">Certificates</h2><div class="cert-list">${finished.map(c => `<a class="cert-chip" href="#/certificate/${esc(c.id)}"><span>${ic("award")}</span><div><b>${esc(c.title)}</b><small>Course completed · view certificate</small></div>${ic("arrow")}</a>`).join("")}</div>` : ""}
+    ${locked.length ? `<h2 class="h-sec">Explore more</h2><div class="my-grid">${locked.map(c => courseTile(c, true)).join("")}</div>` : ""}
   </div>`);
 }
-function courseRow(c, locked = false) {
+function courseTile(c, locked = false) {
   const p = courseProgress(c);
-  return `<a class="my-row" href="#/${locked ? "course" : "learn"}/${esc(c.id)}"><span class="photo">${cover(c)}</span>
-    <span><b>${esc(c.title)}</b><small>${locked ? `${c.lessons.length} lessons${c.lessons.some(l => l.free) ? " · free preview available" : ""}` : `${c.lessons.length} lessons · ${hrs(totalMinutes(c))}`}</small></span>
-    <span class="prog">${locked ? `<small>${ic("lock")} Locked</small>` : `<small>${p.n} of ${p.total} complete</small><span class="progress"><i style="width:${p.pct}%"></i></span>`}</span>${ic("arrow")}</a>`;
+  return `<a class="my-card" href="#/${locked ? "course" : "learn"}/${esc(c.id)}"><span class="photo">${cover(c)}${locked ? `<span class="lock-badge">${ic("lock")}</span>` : p.pct === 100 ? `<span class="done-badge">${ic("check")}Done</span>` : ""}</span>
+    <span class="mc-body"><b>${esc(c.title)}</b><small>${c.lessons.length} lessons · ${hrs(totalMinutes(c))}${locked && c.lessons.some(l => l.free) ? " · free preview" : ""}</small>
+    ${locked ? `<span class="mc-cta">View course${ic("arrow")}</span>` : `<span class="r-prog"><span class="progress"><i style="width:${p.pct}%"></i></span><small>${p.n}/${p.total}</small></span>`}</span></a>`;
 }
 
 /* ---------- lesson player ---------- */

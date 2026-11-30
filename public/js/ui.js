@@ -51,21 +51,52 @@ export const ICON = {
   shield: '<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>',
   note: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>',
-  eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'
+  eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  mobile: '<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
+  trend: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>'
 };
 export const ic = (n, cls = "") => `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n] || ""}</svg>`;
 
-const AVATAR_COLOURS = ["#1F3A5F", "#8A5A12", "#2F6B4F", "#7A3B4E", "#3E4C59", "#9A4B22"];
+const AVATAR_COLOURS = ["#E8501A", "#3A2DB5", "#08745A", "#A0143C", "#9640DE", "#1D4ED8"];
 export function avatar(name) {
   let h = 0; for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) | 0;
   const ini = name.split(/\s+/).map(w => w[0] || "").join("").slice(0, 2).toUpperCase();
   return `<span class="av" style="--av:${AVATAR_COLOURS[Math.abs(h) % AVATAR_COLOURS.length]}" aria-hidden="true">${esc(ini)}</span>`;
 }
-/** Course photo, or a plain lettered panel when the academy hasn't added one. */
-export const cover = (c, cls = "") => c.cover
-  ? `<img class="cover ${cls}" src="${esc(c.cover)}" alt="" loading="lazy" decoding="async">`
-  : `<span class="cover cover-blank ${cls}" aria-hidden="true"><span>${esc(c.hi || c.title || "")}</span></span>`;
-/** Logo: the uploaded image, or the wordmark initial. */
+/* ---- course cover art: a colour theme + line drawing of the dish, drawn in code (no stock photos) ---- */
+const DISH = {
+  thali: '<circle cx="32" cy="32" r="24"/><circle cx="24" cy="26" r="7"/><circle cx="41" cy="25" r="5"/><circle cx="38" cy="41" r="7"/><path d="M19 39c2 3 5 4 8 3"/>',
+  bowl: '<path d="M10 32h44a22 18 0 01-44 0z"/><rect x="21" y="21" width="9" height="9" rx="2"/><rect x="33" y="19" width="9" height="9" rx="2"/><path d="M25 14c-2-3 2-4 0-7M37 13c-2-3 2-4 0-7"/>',
+  chaat: '<path d="M8 40h48l-6 9H14z"/><circle cx="22" cy="33" r="7"/><circle cx="36" cy="33" r="7"/><circle cx="29" cy="21" r="7"/><circle cx="46" cy="35" r="4.5"/>',
+  noodles: '<path d="M10 34h44a22 18 0 01-44 0z"/><path d="M17 34c2-6 6-6 8 0s6 6 8 0 6-6 8 0"/><path d="M39 5l-8 27M50 8L37 32"/>',
+  cake: '<path d="M12 52h40V35H12z"/><path d="M12 43c4 3 8 3 10 0s8-3 10 0 8 3 10 0 6-3 10 0"/><path d="M12 35c0-6 9-10 20-10s20 4 20 10"/><path d="M32 25v-8"/><path d="M32 13c-2.5-2.5 0-5 0-7 2.5 2.5 2.5 4.5 0 7z"/>',
+  laddoo: '<circle cx="22" cy="44" r="9"/><circle cx="42" cy="44" r="9"/><circle cx="32" cy="28" r="9"/><path d="M7 54h50"/><path d="M28 25l2 2M35 30l1.5 1.5M18 41l2 2M39 41l2 2"/>',
+  pot: '<path d="M12 28h40v16a10 10 0 01-10 10H22a10 10 0 01-10-10z"/><path d="M6 30h6M52 30h6M20 28c0-4 5-7 12-7s12 3 12 7"/><path d="M26 15c-2-3 2-4 0-7M38 15c-2-3 2-4 0-7"/>'
+};
+const THEMES = [
+  [/rajasth|baati|marwar|thali/i, "thali", "#FF7A1A", "#D9341E"],
+  [/paneer|gravy|curry|punjabi/i, "bowl", "#FFB21A", "#EE5F12"],
+  [/street|chaat|snack/i, "chaat", "#19B57A", "#08745A"],
+  [/chinese|noodle|hakka/i, "noodles", "#F04452", "#A0143C"],
+  [/cake|bak|bread|cookie/i, "cake", "#F25AA5", "#9640DE"],
+  [/mithai|sweet|dessert|halwa/i, "laddoo", "#7B5CFA", "#3A2DB5"]
+];
+export function courseTheme(c) {
+  const key = `${c.id || ""} ${c.title || ""}`;
+  const hit = THEMES.find(t => t[0].test(key));
+  if (hit) return { dish: hit[1], c1: hit[2], c2: hit[3] };
+  let h = 0; for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) | 0;
+  const t = THEMES[Math.abs(h) % THEMES.length];
+  return { dish: "pot", c1: t[2], c2: t[3] };
+}
+export const dishSVG = (name, cls = "art-ic") => `<svg class="${cls}" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${DISH[name] || DISH.pot}</svg>`;
+/** Course cover: the academy's own uploaded image, otherwise generated art. Old bundled stock photos are ignored. */
+export function cover(c, cls = "") {
+  if (c.cover && !c.cover.startsWith("/img/")) return `<img class="cover ${cls}" src="${esc(c.cover)}" alt="" loading="lazy" decoding="async">`;
+  const t = courseTheme(c);
+  return `<span class="cover art ${cls}" style="--c1:${t.c1};--c2:${t.c2}" aria-hidden="true">${dishSVG(t.dish)}<span class="art-hi">${esc(c.hi || c.title || "")}</span></span>`;
+}
+/** Logo: the uploaded image, or the wordmark. */
 export const logoHTML = logo => logo ? `<img class="logo-img" src="${esc(logo)}" alt="">` : `<span class="logo-mark" aria-hidden="true">श्री</span>`;
 
 // ---- toast / modal ----
@@ -73,7 +104,7 @@ let toastT;
 export function toast(msg, kind = "ok") {
   const t = document.getElementById("toast");
   t.innerHTML = ic(kind === "ok" ? "check" : "info") + `<span>${esc(msg)}</span>`;
-  t.querySelector(".ic").style.color = kind === "ok" ? "#9FD6B5" : "#F2A39C";
+  t.querySelector(".ic").style.color = kind === "ok" ? "#5EE0A0" : "#FF9A8A";
   t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 3800);
 }
 export function copyText(text, label = "Copied") {

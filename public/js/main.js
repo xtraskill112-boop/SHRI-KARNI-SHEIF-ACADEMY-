@@ -1,12 +1,12 @@
 // Router + event wiring. Pages are plain HTML strings re-rendered when data changes.
 import { S, onChange } from "./data.js";
-import { copyText, smooth } from "./ui.js";
+import { copyText, smooth, reduced } from "./ui.js";
 import * as site from "./site.js";
 import * as stu from "./student.js";
 import * as adm from "./admin.js";
 
 const app = document.getElementById("app");
-const ui = { level: "All", paid: null };
+const ui = { level: "All", q: "", paid: null };
 const actions = { ...site.actions, ...stu.actions, ...adm.actions };
 const forms = { ...site.forms, ...stu.forms, ...adm.forms };
 let lastKey = "", pendingScroll = null;
@@ -26,7 +26,6 @@ function view({ parts, q }) {
     case "login": return [site.viewLogin(q.next), "Log in · " + S.settings.name];
     case "register": return [site.viewRegister(q.next), "Create account · " + S.settings.name];
     case "forgot": return [site.viewForgot(), "Reset password · " + S.settings.name];
-    case "credits": return [site.viewCredits(), "Photo credits · " + S.settings.name];
     case "checkout": return [site.viewCheckout(b, c, ui), "Checkout · " + S.settings.name];
     case "dashboard": return [stu.viewDashboard(), "My classes · " + S.settings.name];
     case "learn": return [stu.viewLearn(b, c), (S.courses.find(x => x.id === b)?.title || "Lesson") + " · " + S.settings.name];
@@ -70,6 +69,7 @@ function render() {
   kept.forEach(old => { const nw = document.getElementById(old.id); if (nw && nw.dataset.keep === old.dataset.keep) nw.replaceWith(old); });
   document.title = title;
   lastKey = route.key;
+  reveal(same);
   if (keep) restore(keep);
   else if (pendingScroll) { const id = pendingScroll; pendingScroll = null; requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: smooth(), block: "start" })); }
   else window.scrollTo({ top: 0, behavior: "instant" });
@@ -80,13 +80,22 @@ function render() {
   if (p === "admin") adm.prepAdmin().then(() => { if (S.gateway && route.parts[1] === "website" && document.querySelector('[data-form="pay"]') && !app.dataset.gw) { app.dataset.gw = 1; rerender(); } });
 }
 const rerender = () => render();
+/* fade sections in as they scroll into view (skipped on live re-renders and for reduced motion) */
+let io;
+function reveal(instant) {
+  const els = app.querySelectorAll(".rv");
+  if (instant || reduced() || !("IntersectionObserver" in window)) { els.forEach(el => el.classList.add("in")); return; }
+  io?.disconnect();
+  io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { rootMargin: "0px 0px -6% 0px" });
+  els.forEach((el, i) => { el.style.transitionDelay = `${(i % 4) * 70}ms`; io.observe(el); });
+}
 onChange(render);
-document.addEventListener("skca:refresh", render);
 window.addEventListener("hashchange", render);
 
 document.addEventListener("click", e => {
   const t = e.target;
   if (!t.closest(".menu")) document.querySelectorAll(".menu-pop").forEach(m => { m.hidden = true; });
+  if (t.closest(".mobile-nav a")) document.getElementById("mobile-nav")?.classList.remove("open");
   const copyEl = t.closest("[data-copy]");
   if (copyEl) { e.preventDefault(); return copyText(copyEl.dataset.copy, copyEl.dataset.label || "Text"); }
   const thenEl = t.closest("[data-then]");
@@ -112,6 +121,7 @@ document.addEventListener("change", e => {
 document.addEventListener("input", e => {
   const el = e.target;
   if (el.dataset.search) { adm.searches[el.dataset.search]?.(el); render(); }
+  if (el.dataset.filter === "courses") { ui.q = el.value; render(); }
   if (el.name === "utr") el.value = el.value.replace(/\D/g, "").slice(0, 12);
 });
 document.addEventListener("toggle", e => {
