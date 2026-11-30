@@ -1,7 +1,6 @@
 // Public website: header/footer, home, courses, course page, login/register, checkout.
 import { S, canOpenCourse, canOpenLesson, accessOf, courseProgress, register, login, googleLogin, resetPassword, logout, sendEnquiry, submitUpiPayment, gatewayStatus, createOrder, verifyPayment, friendly } from "./data.js";
-import { esc, inr, fdate, digits, prettyPhone, hrs, ic, art, archSVG, TORAN, BURST, SPICE, flowerSVG, brandMark, toast, copyText, qrSVG, shrinkImage, confetti, smooth } from "./ui.js";
-import { DISHES } from "./starter.js";
+import { esc, inr, fdate, digits, prettyPhone, hrs, ic, avatar, cover, markHTML, toast, copyText, qrSVG, confetti, smooth } from "./ui.js";
 
 export const go = h => { if (location.hash !== h) location.hash = h; else window.dispatchEvent(new HashChangeEvent("hashchange")); };
 export const actions = {}, forms = {};
@@ -9,8 +8,6 @@ const ST = () => S.settings;
 const shortName = () => ST().name.replace(/\s*chef academy\s*$/i, "") || ST().name;
 const waLink = (text = "") => `https://wa.me/${digits(ST().whatsapp || ST().phone).replace(/^0/, "91")}${text ? "?text=" + encodeURIComponent(text) : ""}`;
 export const unreadCount = () => { const seen = S.profile?.seenAt || 0; return [...S.notes.mine, ...S.notes.all].filter(n => n.createdAt > seen).length; };
-const tileStyle = c => `--tile:${esc(c.tile || "#D81B60")}`;
-export const courseArt = (c, cls = "art") => (c.cover ? `<img class="cover" src="${esc(c.cover)}" alt="" loading="lazy">` : "") + art(c.art || "thali", cls);
 export const activePlans = () => S.plans.filter(p => p.active !== false);
 
 /* ---------- chrome ---------- */
@@ -19,7 +16,7 @@ export function header() {
   const name = S.profile?.name || u?.displayName || "";
   return `${s.announcement ? `<div class="announce"><div class="wrap">${ic("star")}<span>${esc(s.announcement)}</span></div></div>` : ""}
   <header class="site-head"><div class="wrap head-row">
-    <a class="brand" href="#/" aria-label="${esc(s.name)} home" style="text-decoration:none">${s.logo ? `<img src="${esc(s.logo)}" alt="" style="width:44px;height:44px;border-radius:14px;object-fit:cover">` : brandMark}<span><b>${esc(shortName())}</b><small>${shortName() !== s.name ? `Chef Academy<span class="sm-hide"> · ${esc(s.tagline)}</span>` : esc(s.tagline)}</small></span></a>
+    <a class="brand" href="#/" aria-label="${esc(s.name)} home">${markHTML(s.logo)}<span><b>${esc(shortName())}</b><small>${shortName() !== s.name ? "Chef Academy" : esc(s.tagline)}</small></span></a>
     <nav class="head-nav" aria-label="Website sections"><button data-scroll="courses">Courses</button><button data-scroll="fees">Fees</button><button data-scroll="how">How it works</button><button data-scroll="faq">FAQ</button><button data-scroll="contact">Contact</button></nav>
     <div class="head-cta">${u ? `
       <a class="icon-btn" href="#/notifications" aria-label="Notifications${unread ? `, ${unread} new` : ""}">${ic("bell")}${unread ? `<i>${unread}</i>` : ""}</a>
@@ -35,14 +32,20 @@ export function header() {
 }
 export function footer() {
   const s = ST(), so = s.socials || {};
-  return `<footer class="site-foot"><div class="toran">${TORAN}</div><div class="wrap">
-    <div class="foot-grid"><div class="foot-name">${esc(s.hi)}<small>${esc(s.name)} · ${esc(s.tagline)}</small></div>
-      <div class="foot-links"><button data-scroll="courses">Courses</button><button data-scroll="fees">Fees</button><button data-scroll="contact">Contact</button><a href="#/dashboard" style="color:inherit;text-decoration:none">My classes</a>${so.instagram ? `<a href="${esc(so.instagram)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">Instagram</a>` : ""}${so.youtube ? `<a href="${esc(so.youtube)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">YouTube</a>` : ""}${so.facebook ? `<a href="${esc(so.facebook)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">Facebook</a>` : ""}<a href="#/admin" style="color:inherit;text-decoration:none">Admin</a></div></div>
-    <div class="foot-copy"><span>© ${new Date().getFullYear()} ${esc(s.name)}</span><span>Call / WhatsApp ${esc(prettyPhone(s.phone))}</span></div>
+  const social = [["Instagram", so.instagram], ["YouTube", so.youtube], ["Facebook", so.facebook]].filter(x => x[1]);
+  return `<footer class="site-foot"><div class="wrap">
+    <div class="foot-top">
+      <div class="foot-word">${esc(shortName())}<span class="hi">${esc(s.hi)}</span></div>
+      <div class="foot-col"><h4>Learn</h4><button data-scroll="courses">Courses</button><button data-scroll="fees">Fees</button><button data-scroll="faq">Questions</button><a href="#/dashboard">My classes</a><a href="#/admin">Admin</a></div>
+      <div class="foot-col"><h4>Contact</h4><a href="tel:${esc(digits(s.phone))}">${esc(prettyPhone(s.phone))}</a><a href="${waLink()}" target="_blank" rel="noopener">WhatsApp</a>${s.email ? `<a href="mailto:${esc(s.email)}">${esc(s.email)}</a>` : ""}${social.map(([n, l]) => `<a href="${esc(l)}" target="_blank" rel="noopener">${n}</a>`).join("")}</div>
+    </div>
+    <div class="foot-copy"><span>© ${new Date().getFullYear()} ${esc(s.name)}</span><span>${esc(s.timings)}</span></div>
   </div></footer>
   <a class="wa-float" href="${waLink(`Namaste, I want to know about ${s.name} cooking classes.`)}" target="_blank" rel="noopener" aria-label="Chat on WhatsApp">${ic("chat")}</a>`;
 }
 export const page = body => header() + body + footer();
+const emptyBox = (icon, title, text, cta = "") => `<div class="empty-state">${ic(icon)}<b>${title}</b>${text ? `<p>${text}</p>` : ""}${cta}</div>`;
+export { emptyBox };
 
 /* ---------- home ---------- */
 export function viewHome(ui) {
@@ -51,65 +54,72 @@ export function viewHome(ui) {
   const levels = ["All", ...new Set(cs.map(c => c.level).filter(Boolean))];
   if (!levels.includes(ui.level)) ui.level = "All";
   const shown = cs.filter(c => ui.level === "All" || c.level === ui.level);
-  const names = [...cs.map(c => [c.hi, c.title]), ...DISHES];
-  const mItems = names.map(([h, e]) => `<span class="m-item"><span class="hi">${esc(h)}</span>${esc(e)}${ic("star")}</span>`).join("");
+  const pc = cs[0] || { title: "Rajasthani Rasoi", hi: "राजस्थानी रसोई", lessons: [] };
+  const pl = pc.lessons.slice(0, 3);
   const chef = s.chef || {};
   return page(`
-  <section class="hero"><div class="toran">${TORAN}</div>
-    <div class="wrap hero-grid">
-      <div class="hero-copy">
-        <span class="pill">${flowerSVG}<span class="hi">${esc(s.hi)}</span>· ${esc(s.tagline)}</span>
-        <h1 class="hero-title"><span>${esc(s.heroTitle1)}</span><span class="l2">${esc(s.heroTitle2)}<svg class="swash" viewBox="0 0 400 24" preserveAspectRatio="none" aria-hidden="true"><path d="M6 16 C 90 4, 250 2, 394 12" style="stroke:var(--rani)" stroke-width="7" fill="none" stroke-linecap="round"/></svg></span></h1>
-        <p class="hero-lede">${esc(s.heroText)}</p>
-        <div class="hero-ctas">${monthly ? `<a class="btn btn-primary btn-lg" href="#/checkout/plan/${esc(monthly.id)}">Join for ${inr(monthly.price)}${monthly.months === 1 ? "/month" : ""} ${ic("arrow")}</a>` : `<a class="btn btn-primary btn-lg" href="#/register">Join now ${ic("arrow")}</a>`}<button class="btn btn-light btn-lg" data-action="free-lesson">${ic("play")}Watch a free lesson</button></div>
-        <div class="hero-call">${ic("phone")}Call or WhatsApp <b>${esc(prettyPhone(s.phone))}</b><button class="copy-chip" data-copy="${esc(s.phone)}" data-label="Number">${ic("copy")}Copy</button></div>
-        <dl class="hero-stats"><div><dt>courses</dt><dd class="num">${cs.length}</dd></div><div><dt>video lessons</dt><dd class="num">${lessons}</dd></div><div><dt>language</dt><dd>Hindi</dd></div></dl>
-      </div>
-      <div class="hero-art">${archSVG()}
-        ${monthly ? `<div class="burst" style="clip-path:${BURST}"><b>${inr(monthly.price)}</b><small>${monthly.months === 1 ? "per month" : `${monthly.months} months`}</small></div>` : ""}
-        <div class="tag-card">${ic("video")}<div><span class="hi">हिंदी में</span><small>video classes</small></div></div>
-        <span class="spice a">${SPICE.chilli}</span><span class="spice b">${SPICE.anise}</span><span class="spice c">${SPICE.elaichi}</span><span class="spice d">${SPICE.leaf}</span>
-      </div>
-    </div></section>
-  <div class="marquee" aria-label="Dishes you will learn"><div class="track">${mItems}${mItems}</div></div>
+  <section class="hero"><div class="wrap hero-grid">
+    <div class="hero-copy">
+      <span class="kicker"><i></i>${esc(s.tagline)} · in Hindi</span>
+      <h1>Cook like a <em>chef.</em><br>From your kitchen.</h1>
+      <p class="hi-line">${esc(s.heroTitle1)} ${esc(s.heroTitle2)}</p>
+      <p class="hero-lede">${esc(s.heroText)}</p>
+      <div class="hero-ctas">${monthly ? `<a class="btn btn-primary btn-lg" href="#/checkout/plan/${esc(monthly.id)}">Start for ${inr(monthly.price)}${monthly.months === 1 ? "/month" : ""} ${ic("arrow")}</a>` : `<a class="btn btn-primary btn-lg" href="#/register">Join now ${ic("arrow")}</a>`}<button class="btn btn-ghost btn-lg" data-action="free-lesson">${ic("play")}Watch a free lesson</button></div>
+      <div class="hero-call">${ic("phone")}Call or WhatsApp <b>${esc(prettyPhone(s.phone))}</b><button class="copy-chip" data-copy="${esc(s.phone)}" data-label="Number">${ic("copy")}Copy</button></div>
+      <dl class="trust"><div><dt>courses</dt><dd class="num">${cs.length}</dd></div><div><dt>video lessons</dt><dd class="num">${lessons}</dd></div><div><dt>recipe cards</dt><dd class="num">${lessons}</dd></div><div><dt>language</dt><dd>हिंदी</dd></div></dl>
+    </div>
+    <div class="preview" aria-hidden="true">
+      <div class="pv-card"><div class="pv-bar"><i></i><i></i><i></i><span>${esc(pc.title)}</span></div>
+        <div class="pv-video"><span class="pv-play">${ic("play")}</span><span class="big-hi"><small>Lesson 2</small>${esc(pl[1]?.t || pc.hi)}</span></div>
+        <div class="pv-list">${(pl.length ? pl : [{ t: "Masala basics" }, { t: "Dal Baati Churma" }, { t: "Gatte ki Sabzi" }]).map((l, i) => `<div class="${i === 1 ? "now" : ""}"><i class="${i === 0 ? "done" : ""}">${i === 0 ? "✓" : i + 1}</i><span>${esc(l.t)}</span><span class="t">${l.dur ? l.dur + " min" : ""}</span></div>`).join("")}</div>
+        <div class="pv-prog"><b></b></div></div>
+      ${monthly ? `<div class="pv-float price"><b>${inr(monthly.price)}</b><small>${monthly.months === 1 ? "per month · all courses" : `${monthly.months} months`}</small></div>` : ""}
+      <div class="pv-float recipe">${ic("note")}<div>Recipe card<small>with every lesson</small></div></div>
+    </div>
+  </div></section>
 
   <section class="section" id="courses"><div class="wrap">
-    <div class="sec-head"><div><span class="hi">कोर्स</span><h2>Pick what you want to cook</h2></div>
+    <div class="sec-head"><div><span class="hi">कोर्स</span><h2>What will you cook first?</h2></div>
       ${levels.length > 2 ? `<div class="filters" role="group" aria-label="Filter by level">${levels.map(l => `<button data-level="${esc(l)}" aria-pressed="${ui.level === l}">${esc(l)}</button>`).join("")}</div>` : ""}</div>
-    ${shown.length ? `<div class="course-grid">${shown.map(courseCard).join("")}</div>` : `<div class="empty-state">${art("thali")}<b>Courses are on the way</b><p>The academy is adding its first classes. Call ${esc(prettyPhone(s.phone))} to know more.</p></div>`}
+    ${shown.length ? `<div class="course-grid">${shown.map(courseCard).join("")}</div>` : emptyBox("book", "Courses are on the way", `The academy is adding its first classes. Call ${esc(prettyPhone(s.phone))} to know more.`)}
   </div></section>
 
-  <section class="section" style="padding-top:0"><div class="wrap"><div class="features">
-    ${[["video", "Hindi video classes", "Watch on phone or laptop, pause and replay as often as you like.", "--fb:var(--rani-soft);--fc:var(--rani-ink)"],
-       ["note", "Recipe card with every lesson", "Exact quantities in katori, grams and spoons, plus the method.", "--fb:var(--genda-soft);--fc:var(--genda-ink)"],
-       ["chat", "Doubts on WhatsApp", "Stuck on a step? Send a photo and get help from the academy.", "--fb:var(--hara-soft);--fc:var(--hara)"],
-       ["award", "Certificate", "Finish a course and download your certificate from your dashboard.", "--fb:var(--surface-2);--fc:var(--ink-soft)"]].map(([i, t, d, st]) => `<div class="feature" style="${st}"><span class="badge">${ic(i)}</span><b>${t}</b><p>${d}</p></div>`).join("")}
-  </div></div></section>
+  <section class="section band-mint"><div class="wrap">
+    <div class="sec-head"><div><span class="hi">क्या मिलेगा</span><h2>Everything you need to learn</h2></div></div>
+    <div class="bento">
+      <div class="big">${ic("video")}<b>Step-by-step video classes in Hindi</b><p>Watch on your phone or laptop. Pause, replay and cook along at your own speed, as many times as you like.</p></div>
+      <div>${ic("note")}<b>Recipe card</b><p>Exact quantities in katori, grams and spoons, plus the method.</p></div>
+      <div>${ic("chat")}<b>WhatsApp help</b><p>Stuck on a step? Send a photo and ask the academy.</p></div>
+      <div>${ic("check")}<b>Track progress</b><p>Mark lessons done and pick up where you left off.</p></div>
+      <div>${ic("award")}<b>Certificate</b><p>Finish a course and download your certificate.</p></div>
+      <div>${ic("lock")}<b>Free demo lessons</b><p>Try a class before you join. No card needed.</p></div>
+      <div>${ic("phone")}<b>Works on any phone</b><p>Add it to your home screen like an app.</p></div>
+    </div>
+  </div></section>
 
-  ${plans.length ? `<section class="section band" id="fees"><div class="wrap">
-    <div class="sec-head"><div><span class="hi">फीस</span><h2>One fee. Every course.</h2></div><p>Every plan opens all courses for its full period. Pay online by UPI, card or netbanking.</p></div>
+  ${plans.length ? `<section class="section" id="fees"><div class="wrap">
+    <div class="sec-head"><div><span class="hi">फीस</span><h2>One fee. Every course.</h2></div><p>Each plan opens all courses for its whole period. Renew any time; extra time is added on top.</p></div>
     <div class="plans">${plans.map(planCard).join("")}</div>
-    <p class="band-note">${ic("shield")}Payments go straight to the academy. Your classes open as soon as the payment is confirmed.</p>
+    <p class="band-note">${ic("shield")}You pay the academy directly. Your classes open as soon as the payment is confirmed.</p>
   </div></section>` : `<span id="fees"></span>`}
 
-  <section class="section" id="how"><div class="wrap">
-    <div class="sec-head"><div><span class="hi">कैसे जुड़ें</span><h2>Start in 4 simple steps</h2></div></div>
-    <ol class="steps">${[["Create your account", "Name, mobile number and email. Takes a minute.", "var(--rani)"], ["Choose a plan", "Monthly, or the full course for longer.", "#E07B00"], ["Pay online", "UPI, card or netbanking. Access opens right after.", "#0F8B8D"], ["Start cooking", "Every lesson and recipe, right on your phone.", "#1F8454"]].map(([t, d, c], i) => `<li><span class="step-dot" style="--sc:${c}">${i + 1}</span><b>${t}</b><p>${d}</p></li>`).join("")}</ol>
+  <section class="section band-mint" id="how"><div class="wrap">
+    <div class="sec-head"><div><span class="hi">कैसे जुड़ें</span><h2>Start in four steps</h2></div></div>
+    <ol class="steps">${[["Create your account", "Name, mobile number and email. Takes a minute."], ["Choose a plan", "Monthly, or a longer plan for the full course."], ["Pay the academy", "Scan the UPI QR, or pay online where available."], ["Start cooking", "Every lesson and recipe opens in your account."]].map(([t, d]) => `<li><b>${t}</b><p>${d}</p></li>`).join("")}</ol>
   </div></section>
 
-  ${chef.name ? `<section class="section about" id="about"><div class="wrap">
-    <div class="sec-head"><div><span class="hi">हमारे बारे में</span><h2>Meet your chef</h2></div></div>
-    <div class="about-grid"><div class="chef-card">${chef.photo ? `<img class="chef-photo" src="${esc(chef.photo)}" alt="${esc(chef.name)}">` : `<div class="photo-slot">${ic("hat")}</div>`}
-      <div class="chef-info"><h3>${esc(chef.name)}</h3>${chef.title ? `<p style="font-weight:700;color:var(--rani-ink)">${esc(chef.title)}</p>` : ""}${chef.years ? `<div class="chips"><span class="chip rani">${esc(chef.years)} years experience</span></div>` : ""}<p class="muted" style="white-space:pre-line">${esc(chef.bio)}</p></div></div>
-      ${s.gallery?.length ? `<div class="gallery" style="grid-template-columns:repeat(2,minmax(0,1fr))">${s.gallery.slice(0, 4).map(g => `<figure><img src="${esc(g)}" alt="Academy photo" loading="lazy"></figure>`).join("")}</div>` : ""}</div>
-  </div></section>` : (s.gallery?.length ? `<section class="section about"><div class="wrap"><div class="sec-head"><div><span class="hi">झलक</span><h2>Inside the academy</h2></div></div><div class="gallery">${s.gallery.slice(0, 8).map(g => `<figure><img src="${esc(g)}" alt="Academy photo" loading="lazy"></figure>`).join("")}</div></div></section>` : "")}
+  ${chef.name ? `<section class="section" id="about"><div class="wrap chef">
+    ${chef.photo ? `<img class="chef-photo" src="${esc(chef.photo)}" alt="${esc(chef.name)}">` : `<div class="chef-ph" aria-hidden="true">श्री</div>`}
+    <div class="chef-info"><span class="eyebrow">${ic("hat")}Your chef</span><h3>${esc(chef.name)}</h3>${chef.title ? `<p class="role">${esc(chef.title)}${chef.years ? ` · ${esc(chef.years)} years of experience` : ""}</p>` : chef.years ? `<p class="role">${esc(chef.years)} years of experience</p>` : ""}<p class="bio">${esc(chef.bio)}</p></div>
+  </div>${s.gallery?.length ? `<div class="wrap"><div class="gallery">${s.gallery.slice(0, 8).map(g => `<img src="${esc(g)}" alt="Academy photo" loading="lazy">`).join("")}</div></div>` : ""}</section>`
+  : s.gallery?.length ? `<section class="section"><div class="wrap"><div class="sec-head"><div><span class="hi">झलक</span><h2>Inside the academy</h2></div></div><div class="gallery">${s.gallery.slice(0, 8).map(g => `<img src="${esc(g)}" alt="Academy photo" loading="lazy">`).join("")}</div></div></section>` : ""}
 
   ${S.reviews.length ? `<section class="section"><div class="wrap"><div class="sec-head"><div><span class="hi">स्टूडेंट्स की राय</span><h2>What students say</h2></div></div>
-    <div class="real-reviews">${S.reviews.slice(0, 6).map((r, i) => { const st = ["--bb:var(--rani-soft);--bc:var(--rani-ink)", "--bb:var(--genda-soft);--bc:var(--genda-ink)", "--bb:var(--hara-soft);--bc:var(--hara)"][i % 3]; return `<div class="rv" style="${st}"><span class="q">“</span>${r.rating ? `<span class="stars" aria-label="${r.rating} out of 5">${"★".repeat(r.rating)}${"☆".repeat(5 - r.rating)}</span>` : ""}<p>${esc(r.text)}</p><div class="by">${r.photo ? `<img src="${esc(r.photo)}" alt="">` : ""}<div>${esc(r.name)}<small>${esc(r.city || "")}</small></div></div></div>`; }).join("")}</div></div></section>` : ""}
+    <div class="real-reviews">${S.reviews.slice(0, 6).map(r => `<div class="rv">${r.rating ? `<span class="stars" aria-label="${r.rating} out of 5">${"★".repeat(r.rating)}${"☆".repeat(5 - r.rating)}</span>` : ""}<p>“${esc(r.text)}”</p><div class="by">${r.photo ? `<img src="${esc(r.photo)}" alt="">` : avatar(r.name || "?")}<div>${esc(r.name)}<small>${esc(r.city || "")}</small></div></div></div>`).join("")}</div></div></section>` : ""}
 
   <section class="section" id="faq"><div class="wrap faq-grid">
     <div style="display:grid;gap:1.25rem;align-content:start"><div class="sec-head" style="margin:0"><div><span class="hi">सवाल-जवाब</span><h2>Questions</h2></div></div>
-      <div class="help-card"><h3>Still have a question?</h3><p>Call or WhatsApp the academy. We reply during class hours.</p><b style="font-size:1.3rem;user-select:all">${esc(prettyPhone(s.phone))}</b><a class="btn btn-sm btn-dark" href="${waLink()}" target="_blank" rel="noopener">${ic("chat")}WhatsApp us</a></div></div>
+      <div class="help-card"><h3>Still have a question?</h3><p>Call or WhatsApp the academy. We reply during class hours.</p><b style="font-size:1.3rem;user-select:all">${esc(prettyPhone(s.phone))}</b><a class="btn btn-sm btn-primary" href="${waLink()}" target="_blank" rel="noopener">${ic("chat")}WhatsApp us</a></div></div>
     <div class="faq">${(s.faqs || []).map((f, i) => `<details ${i ? "" : "open"}><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join("")}</div>
   </div></section>
 
@@ -134,34 +144,34 @@ export function viewHome(ui) {
 export function courseCard(c) {
   const free = c.isFree || c.lessons.some(l => l.free);
   const prog = S.user ? courseProgress(c) : null;
-  return `<article class="course-card" style="${tileStyle(c)}">
-    <div class="tile">${courseArt(c)}<div class="tile-tags"><span class="ttag">${esc(c.level || "All levels")}</span>${c.isFree ? `<span class="ttag free">Free course</span>` : free ? `<span class="ttag free">Free lesson</span>` : ""}${canOpenCourse(c) && !c.isFree && S.user ? `<span class="ttag">Unlocked</span>` : ""}</div></div>
-    <div class="course-body"><span class="hi">${esc(c.hi || "")}</span><h3><a class="stretch" href="#/course/${esc(c.id)}" style="text-decoration:none">${esc(c.title)}</a></h3><p>${esc(c.blurb || "")}</p>
+  const tags = `<div class="cover-tags"><span class="ttag">${esc(c.level || "All levels")}</span>${c.isFree ? `<span class="ttag free">Free course</span>` : free ? `<span class="ttag free">Free lesson</span>` : ""}${canOpenCourse(c) && !c.isFree && S.user ? `<span class="ttag">Unlocked</span>` : ""}</div>`;
+  return `<article class="course-card">${cover(c, "", tags)}
+    <div class="course-body"><h3><a class="stretch" href="#/course/${esc(c.id)}">${esc(c.title)}</a></h3><p>${esc(c.blurb || "")}</p>
       ${prog && prog.n ? `<span class="progress"><i style="width:${prog.pct}%"></i></span>` : ""}
       <div class="course-foot"><div class="meta num"><span>${ic("video")}${c.lessons.length} lessons</span><span>${ic("clock")}${hrs(c.lessons.reduce((a, l) => a + Number(l.dur || 0), 0))}</span>${c.price > 0 && !c.isFree ? `<span>${ic("tag")}${inr(c.price)}</span>` : ""}</div><span class="go-circle">${ic("arrow")}</span></div></div>
   </article>`;
 }
 function planCard(p) {
   const featured = !!p.tag;
-  return `<div class="plan ${featured ? "featured" : ""}">${featured ? `<span class="ribbon-tag">${esc(p.tag)}</span>` : ""}
+  return `<div class="plan ${featured ? "featured" : ""}">${featured ? `<span class="badge-top">${esc(p.tag)}</span>` : ""}
     <h3>${esc(p.name)}<span class="hi">${esc(p.hi || "")}</span></h3>
     <div class="price"><b class="num">${inr(p.price)}</b><span>${p.months === 1 ? "/ month" : `for ${p.months} months`}</span></div>
     <ul class="ticks">${(p.features || []).map(f => `<li>${ic("check")}<span>${esc(f)}</span></li>`).join("")}</ul>
-    <a class="btn ${featured ? "btn-dark" : "btn-primary"} btn-block btn-lg" href="#/checkout/plan/${esc(p.id)}">Choose ${esc(p.name)} ${ic("arrow")}</a>
+    <a class="btn ${featured ? "btn-primary" : "btn-ghost"} btn-block btn-lg" href="#/checkout/plan/${esc(p.id)}">Choose ${esc(p.name)} ${ic("arrow")}</a>
   </div>`;
 }
 
 /* ---------- course page ---------- */
 export function viewCourse(id) {
   const c = S.courses.find(x => x.id === id);
-  if (!c) return page(`<main class="wrap"><div class="empty-state" style="margin-top:2rem">${art("thali")}<b>Course not found</b><p>It may have been renamed or removed.</p><a class="btn btn-primary" href="#/">See all courses</a></div></main>`);
+  if (!c) return page(`<main class="wrap" style="padding-top:2rem">${emptyBox("book", "Course not found", "It may have been renamed or removed.", `<a class="btn btn-primary" href="#/">See all courses</a>`)}</main>`);
   const open = canOpenCourse(c), a = accessOf(S.access);
   const freeIdx = c.lessons.findIndex(l => l.free);
   const plans = activePlans();
   const prog = S.user ? courseProgress(c) : null;
   const until = c.isFree ? 0 : a.courses[c.id] || a.allUntil;
-  return page(`<main class="wrap" style="${tileStyle(c)}">
-    <div class="crumb"><a href="#/" data-then="courses" style="color:var(--rani-ink);font-weight:800;text-decoration:none">${ic("back")} All courses</a><span>/</span><span>${esc(c.title)}</span></div>
+  return page(`<main class="wrap">
+    <div class="crumb"><a href="#/" data-then="courses">${ic("back")} All courses</a><span>/</span><span>${esc(c.title)}</span></div>
     <div class="ct-grid">
       <div class="ct-copy">
         <span class="hi">${esc(c.hi || "")}</span><h1>${esc(c.title)}</h1><p>${esc(c.blurb || "")}</p>
@@ -170,11 +180,11 @@ export function viewCourse(id) {
           : `<div class="hero-ctas">${plans[0] ? `<a class="btn btn-primary btn-lg" href="#/checkout/plan/${esc((plans.find(p => p.tag) || plans[0]).id)}">Join to unlock ${ic("arrow")}</a>` : ""}${freeIdx >= 0 ? `<a class="btn btn-ghost btn-lg" href="#/learn/${esc(c.id)}/${esc(c.lessons[freeIdx].id)}">${ic("play")}Watch free lesson</a>` : ""}</div>`}
         ${prog?.n ? `<div style="width:min(100%,420px)"><div class="muted num" style="font-weight:700;font-size:.9rem">${prog.n} of ${prog.total} lessons done · ${prog.pct}%</div><span class="progress"><i style="width:${prog.pct}%"></i></span></div>` : ""}
       </div>
-      <div class="arch-tile">${courseArt(c)}</div>
+      ${cover(c, "ct-cover")}
     </div>
     <div class="two-col">
-      <div class="card"><div class="card-h"><h2>What you'll cook</h2>${c.lessons.some(l => l.free) ? `<span class="chip rani">${c.lessons.filter(l => l.free).length} free</span>` : ""}</div>
-        <ol class="lessons">${c.lessons.map((l, i) => { const ok = canOpenLesson(c, l); return `<li class="lesson"><span class="idx num">${prog && S.progress?.done?.[c.id]?.[l.id] ? ic("check") : i + 1}</span><span><span class="t">${esc(l.t)}</span><span class="d num">${ic("clock")}${l.dur || 0} min${l.free && !open ? ` <span class="chip ok">Free</span>` : ""}</span></span>${ok ? `<a class="btn btn-ghost btn-sm" href="#/learn/${esc(c.id)}/${esc(l.id)}">${ic("play")}${l.free && !open ? "Preview" : "Watch"}</a>` : `<span class="lock">${ic("lock")}Members</span>`}</li>`; }).join("") || `<li class="muted">Lessons are coming soon.</li>`}</ol>
+      <div class="card"><div class="card-h"><h2>What you'll cook</h2>${c.lessons.some(l => l.free) ? `<span class="chip ok">${c.lessons.filter(l => l.free).length} free</span>` : ""}</div>
+        <ol class="lessons">${c.lessons.map((l, i) => { const ok = canOpenLesson(c, l), dn = S.progress?.done?.[c.id]?.[l.id]; return `<li class="lesson"><span class="idx num ${dn ? "done" : ""}">${dn ? ic("check") : i + 1}</span><span><span class="t">${esc(l.t)}</span><span class="d num">${ic("clock")}${l.dur || 0} min${l.free && !open ? ` <span class="chip ok">Free</span>` : ""}</span></span>${ok ? `<a class="btn btn-ghost btn-sm" href="#/learn/${esc(c.id)}/${esc(l.id)}">${ic("play")}${l.free && !open ? "Preview" : "Watch"}</a>` : `<span class="lock">${ic("lock")}Members</span>`}</li>`; }).join("") || `<li class="muted">Lessons are coming soon.</li>`}</ol>
         ${c.about ? `<div style="margin-top:1.25rem;border-top:1px dashed var(--line);padding-top:1rem"><h3 style="font-size:1.1rem;font-weight:800;margin-bottom:.4rem">About this course</h3><p class="muted" style="white-space:pre-line">${esc(c.about)}</p></div>` : ""}
       </div>
       <aside style="display:grid;gap:1rem;align-content:start">
@@ -189,7 +199,8 @@ export function viewCourse(id) {
 }
 
 /* ---------- auth pages ---------- */
-const authShell = (inner, line = "Learn to cook like a pro, in Hindi.") => page(`<main class="auth"><div class="auth-art"><div class="inner">${art("thali")}<span class="hi">${esc(ST().heroTitle2)}</span><p>${esc(line)}</p></div></div><div class="auth-form">${inner}</div></main>`);
+const authShell = (inner, title = "Learn to cook like a chef.") => page(`<main class="auth"><div class="auth-side"><span class="hi">${esc(ST().heroTitle2)}</span><h2>${esc(title)}</h2>
+  <ul><li>${ic("video")}Video classes in Hindi</li><li>${ic("note")}Recipe card with every lesson</li><li>${ic("award")}Certificate when you finish</li><li>${ic("play")}Free demo lessons, no payment needed</li></ul></div><div class="auth-form">${inner}</div></main>`);
 const pw = (id, label, auto) => `<div class="field"><label for="${id}">${label}</label><div class="pw-wrap"><input class="input" id="${id}" name="password" type="password" autocomplete="${auto}" required minlength="6"><button type="button" data-action="peek" aria-label="Show password">${ic("eye")}</button></div></div>`;
 export function viewLogin(next) {
   if (S.user) { go(next ? "#/" + next : "#/dashboard"); return ""; }
@@ -233,7 +244,7 @@ export function viewCheckout(kind, id, ui) {
   const next = `checkout/${kind}/${id}`;
   if (!S.user) { go(`#/login?next=${encodeURIComponent(next)}`); return ""; }
   const item = kind === "plan" ? S.plans.find(p => p.id === id && p.active !== false) : S.courses.find(c => c.id === id && c.price > 0);
-  if (!item) return page(`<main class="wrap"><div class="empty-state" style="margin-top:2rem">${art("thali")}<b>This plan isn't available</b><p>It may have been changed. Pick one from the fees section.</p><a class="btn btn-primary" href="#/" data-then="fees">See fees</a></div></main>`);
+  if (!item) return page(`<main class="wrap" style="padding-top:2rem">${emptyBox("tag", "This plan isn't available", "It may have been changed. Pick one from the fees section.", `<a class="btn btn-primary" href="#/" data-then="fees">See fees</a>`)}</main>`);
   if (ui.paid) return page(`<main class="wrap">${paidView(ui.paid)}</main>`);
   const name = kind === "plan" ? `${item.name} plan` : item.title;
   const months = kind === "plan" ? item.months : Number(item.accessMonths || 0);
@@ -241,7 +252,6 @@ export function viewCheckout(kind, id, ui) {
   const current = kind === "plan" ? a.allUntil : a.courses[item.id] || a.allUntil;
   const gw = S.gateway, upi = !!ST().upi;
   const sub = kind === "plan" ? `All courses · ${months === 1 ? "1 month" : months + " months"} of access` : `${item.title} · ${months ? months + " months" : "lifetime"} access`;
-  const arts = (kind === "plan" ? S.courses.slice(0, 3) : [item]);
   const pendingSame = S.myPayments.find(p => p.status === "pending" && p.itemId === item.id);
   return page(`<main class="wrap">
     <div class="page-head"><span class="eyebrow">${ic("hat")}Checkout</span><h1>${esc(name)}</h1><p>${esc(sub)}</p></div>
@@ -266,9 +276,8 @@ export function viewCheckout(kind, id, ui) {
         </form></section>` : ""}
       ${gw && !gw.enabled && !upi ? `<section class="step-card"><div class="step-head"><span class="step-num">${ic("phone")}</span><div><h2>Pay the academy</h2><p>Online payment is being set up. Call or WhatsApp to pay and get access today.</p></div></div><a class="btn btn-primary btn-lg" href="${waLink(`Namaste, I want to join: ${name} (${inr(item.price)}). My email: ${S.user.email}`)}" target="_blank" rel="noopener">${ic("chat")}WhatsApp ${esc(prettyPhone(ST().phone))}</a></section>` : ""}
     </div>
-    <aside class="co-sum"><div class="sum-art">${arts.map(c => art(c.art || "thali")).join("")}</div>
+    <aside class="co-sum"><div class="sum-head"><span class="hi">${esc(kind === "plan" ? (item.hi || "सभी कोर्स") : (item.hi || ""))}</span><b>${esc(name)}</b><span style="color:var(--leaf-mute);font-weight:600">${months ? (months === 1 ? "1 month of access" : months + " months of access") : "Lifetime access"}</span></div>
       <div class="sum-body"><span class="eyebrow">Your order</span>
-        <div class="sum-row"><b style="font-family:var(--f-display);font-size:1.3rem">${esc(name)}</b><span class="chip rani">${months ? (months === 1 ? "1 month" : months + " months") : "Lifetime"}</span></div>
         ${kind === "plan" ? `<ul class="ticks">${(item.features || []).map(f => `<li>${ic("check")}<span>${esc(f)}</span></li>`).join("")}</ul>` : `<p class="muted">${item.lessons.length} video lessons with recipe cards.</p>`}
         <div class="sum-row sum-total"><span class="muted" style="font-weight:700">Total</span><b class="num">${inr(item.price)}</b></div>
         <div class="safe">${ic("shield")}<span>Logged in as ${esc(S.user.email)}. Access is added to this account.</span></div></div></aside></div>

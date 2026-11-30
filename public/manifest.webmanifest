@@ -4,7 +4,7 @@
   "description": "Cooking classes in Hindi — video lessons, recipes and certificates.",
   "start_url": "/#/dashboard",
   "display": "standalone",
-  "background_color": "#2A1740",
-  "theme_color": "#D81B60",
+  "background_color": "#0F2E20",
+  "theme_color": "#1E5A3A",
   "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
 }

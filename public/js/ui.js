@@ -264,3 +264,11 @@ export function videoSource(url) {
   if (/^https:\/\//.test(url)) return { type: "video", src: url };
   return null;
 }
+
+// ---- new design helpers ----
+export const PALETTE = ["#1E5A3A", "#D93A25", "#C77700", "#2D6A73", "#7A3E65", "#3B4A41", "#9C4221", "#4D6B2F"];
+const OLD = { "#F2A900": "#C77700", "#E4572E": "#D93A25", "#3FA34D": "#1E5A3A", "#0F8B8D": "#2D6A73", "#EF8FB0": "#7A3E65", "#7A4DB5": "#3B4A41", "#E07A5F": "#9C4221", "#3D9970": "#4D6B2F", "#C2185B": "#7A3E65", "#2E86AB": "#2D6A73" };
+export const courseColor = c => OLD[c?.tile] || c?.tile || PALETTE[0];
+/** Typographic course cover (or the uploaded photo). */
+export const cover = (c, cls = "", tags = "") => `<div class="cover ${cls}" style="--c:${esc(courseColor(c))}">${c.cover ? `<img src="${esc(c.cover)}" alt="" loading="lazy">` : ""}${tags}<span class="cv-hi"><span class="cv-en">${esc(c.title || "")}</span>${esc(c.hi || c.title || "")}</span></div>`;
+export const markHTML = (logo, cls = "") => logo ? `<img class="logo" src="${esc(logo)}" alt="">` : `<span class="mark ${cls}" aria-hidden="true">श्री</span>`;

@@ -1,7 +1,7 @@
 // Student panel: dashboard, lesson player, payments, profile, notifications, certificate.
 import { S, accessOf, canOpenCourse, canOpenLesson, courseProgress, doneMap, loadContent, markDone, setLast, saveProfile, markSeen, changePassword, friendly } from "./data.js";
-import { esc, inr, fdate, ftime, digits, prettyPhone, ic, art, TORAN, toast, confetti, videoSource, smooth, hrs } from "./ui.js";
-import { page, go, courseArt, activePlans, unreadCount } from "./site.js";
+import { esc, inr, fdate, ftime, digits, prettyPhone, ic, cover, toast, confetti, videoSource, smooth, hrs } from "./ui.js";
+import { page, go, activePlans, unreadCount, emptyBox } from "./site.js";
 
 export const actions = {}, forms = {};
 const needLogin = next => { go(`#/login?next=${encodeURIComponent(next)}`); return ""; };
@@ -23,19 +23,14 @@ export function viewDashboard() {
   const until = a.allUntil || Math.max(0, ...Object.values(a.courses));
   const daysLeft = until ? Math.max(0, Math.ceil((until - Date.now()) / 864e5)) : 0;
   const pending = S.myPayments.filter(p => p.status === "pending");
-  const R = 36, C = 2 * Math.PI * R;
   const certs = mine.filter(c => c.lessons.length && courseProgress(c).pct === 100);
-  return page(`<section class="me-band"><div class="wrap me-grid">
-      <div class="me-hello"><span class="hi">नमस्ते, <em>${esc(name)}</em></span><p>What are we cooking today?</p>
-        <div class="me-stats">
-          <div class="ring" role="img" aria-label="${pct}% of your lessons done"><svg viewBox="0 0 86 86"><circle cx="43" cy="43" r="${R}" fill="none" stroke="rgb(255 255 255 / .14)" stroke-width="9"/><circle cx="43" cy="43" r="${R}" fill="none" style="stroke:var(--genda)" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(C * pct / 100).toFixed(1)} ${C.toFixed(1)}"/></svg><b class="num">${pct}%</b></div>
-          <dl class="me-stat"><dt>lessons done</dt><dd class="num">${doneL}/${totalL}</dd></dl>
-          <dl class="me-stat"><dt>courses open</dt><dd class="num">${mine.length}</dd></dl>
-          <dl class="me-stat"><dt>${a.allUntil ? "days left" : "certificates"}</dt><dd class="num">${a.allUntil ? daysLeft : certs.length}</dd></dl>
-        </div></div>
-      <div class="mcard ${a.allUntil || Object.keys(a.courses).length ? "" : "off"}"><div class="top"><b>${esc(S.settings.name.replace(/\s*chef academy\s*$/i, ""))}</b><small>MEMBER CARD</small></div>
+  const active = !a.blocked && !!until;
+  return page(`<section class="desk-head"><div class="wrap desk-grid">
+      <div class="desk-hello"><span class="hi">नमस्ते, <em>${esc(name)}</em></span><p>What are we cooking today?</p>
+        <dl class="stat-row"><div class="stat"><dt>overall progress</dt><dd class="num">${pct}%</dd></div><div class="stat"><dt>lessons done</dt><dd class="num">${doneL}/${totalL}</dd></div><div class="stat"><dt>courses open</dt><dd class="num">${mine.length}</dd></div><div class="stat"><dt>${a.allUntil ? "days left" : "certificates"}</dt><dd class="num">${a.allUntil ? daysLeft : certs.length}</dd></div></dl></div>
+      <div class="pass"><div class="top"><small>ACCESS PASS</small><span class="state ${active ? "" : "off"}">${a.blocked ? "Paused" : until ? "Active" : "Not joined"}</span></div>
         <div class="who">${esc(S.profile?.name || S.user.displayName || "Student")}<small>SKCA-${S.user.uid.slice(0, 6).toUpperCase()}</small></div>
-        <div class="bottom"><div><span>ACCESS</span><b>${a.allUntil ? "All courses" : Object.keys(a.courses).length ? Object.keys(a.courses).length + " course(s)" : "Free lessons"}</b></div><div><span>VALID TILL</span><b class="num">${until ? (until > 4e12 ? "Lifetime" : fdate(until)) : "—"}</b></div><span class="state">${a.blocked ? "Paused" : until ? "Active" : "Not joined"}</span></div></div>
+        <div class="row"><div><span>ACCESS</span><b>${a.allUntil ? "All courses" : Object.keys(a.courses).length ? Object.keys(a.courses).length + " course(s)" : "Free lessons"}</b></div><div><span>VALID TILL</span><b class="num">${until ? (until > 4e12 ? "Lifetime" : fdate(until)) : "—"}</b></div></div></div>
     </div></section>
   <main class="wrap">
     ${tabs("dashboard")}
@@ -44,24 +39,24 @@ export function viewDashboard() {
     ${!mine.filter(c => !c.isFree).length && !pending.length ? `<div class="notice wait"><p>${ic("star")}You can watch the free lessons now. Join a plan to open every course.</p><a class="btn btn-primary btn-sm" href="#/" data-then="fees">See plans</a></div>` : ""}
     ${!a.blocked && until && until < 4e12 && daysLeft <= 7 ? `<div class="notice bad"><p>${ic("cal")}Your access ends on ${fdate(until)}. Renew now so your classes don't stop.</p><a class="btn btn-primary btn-sm" href="#/checkout/plan/${esc((activePlans()[0] || {}).id || "")}">Renew</a></div>` : ""}
     ${last && lastL && canOpenLesson(last, lastL) ? `<h2 class="h-sec" style="margin-top:1.5rem">Continue where you left off</h2>
-      <a class="mc" style="--tile:${esc(last.tile)};grid-template-columns:96px minmax(0,1fr) auto;text-decoration:none;color:inherit" href="#/learn/${esc(last.id)}/${esc(lastL.id)}"><span class="mini" style="width:96px;height:76px">${art(last.art || "thali", "")}</span><span><b>${esc(lastL.t)}</b><small>${esc(last.title)} · ${courseProgress(last).pct}% done</small><span class="progress"><i style="width:${courseProgress(last).pct}%"></i></span></span><span class="go-circle">${ic("play")}</span></a>` : ""}
+      <a class="resume" href="#/learn/${esc(last.id)}/${esc(lastL.id)}">${cover(last)}<span><b>${esc(lastL.t)}</b><small>${esc(last.title)} · ${courseProgress(last).pct}% done</small><span class="progress"><i style="width:${courseProgress(last).pct}%"></i></span></span><span class="go-circle">${ic("play")}</span></a>` : ""}
     <h2 class="h-sec">${mine.length ? "My courses" : "Courses"}</h2>
-    ${mine.length ? `<div class="dash-cards">${mine.map(c => myCourseCard(c)).join("")}</div>` : `<div class="empty-state">${art("thali")}<b>No courses open yet</b><p>Free lessons are open to everyone. Join a plan to open all courses.</p><a class="btn btn-primary" href="#/" data-then="fees">See plans</a></div>`}
-    ${certs.length && S.settings.certificates !== false ? `<h2 class="h-sec">My certificates</h2><div class="dash-cards">${certs.map(c => `<a class="cc" href="#/certificate/${esc(c.id)}" style="--tile:${esc(c.tile)}"><div class="body"><span class="chip ok">${ic("award")}Completed</span><b>${esc(c.title)}</b><small>Open and download your certificate</small></div></a>`).join("")}</div>` : ""}
+    ${mine.length ? `<div class="dash-cards">${mine.map(c => myCourseCard(c)).join("")}</div>` : emptyBox("book", "No courses open yet", "Free lessons are open to everyone. Join a plan to open all courses.", `<a class="btn btn-primary" href="#/" data-then="fees">See plans</a>`)}
+    ${certs.length && S.settings.certificates !== false ? `<h2 class="h-sec">My certificates</h2><div class="dash-cards">${certs.map(c => `<a class="cc" href="#/certificate/${esc(c.id)}"><div class="body"><span class="chip ok">${ic("award")}Completed</span><b>${esc(c.title)}</b><small>Open and download your certificate</small></div></a>`).join("")}</div>` : ""}
     ${others.length ? `<h2 class="h-sec">More courses to unlock</h2><div class="dash-cards">${others.map(c => myCourseCard(c, true)).join("")}</div>` : ""}
   </main>`);
 }
 function myCourseCard(c, locked) {
   const p = courseProgress(c);
-  return `<a class="cc" href="#/${locked ? "course" : "learn"}/${esc(c.id)}" style="--tile:${esc(c.tile)}"><div class="tile">${courseArt(c)}<div class="tile-tags">${locked ? `<span class="ttag">${ic("lock")} Locked</span>` : p.pct === 100 ? `<span class="ttag free">Completed</span>` : ""}</div></div>
-    <div class="body"><span class="hi" style="color:var(--rani-ink)">${esc(c.hi || "")}</span><b>${esc(c.title)}</b><small class="num">${locked ? `${c.lessons.length} lessons${c.lessons.some(l => l.free) ? " · free preview" : ""}` : `${p.n}/${p.total} lessons · ${p.pct}%`}</small>${locked ? "" : `<span class="progress"><i style="width:${p.pct}%"></i></span>`}</div></a>`;
+  return `<a class="cc" href="#/${locked ? "course" : "learn"}/${esc(c.id)}">${cover(c, "", `<div class="cover-tags">${locked ? `<span class="ttag">Locked</span>` : p.pct === 100 ? `<span class="ttag free">Completed</span>` : ""}</div>`)}
+    <div class="body"><b>${esc(c.title)}</b><small class="num">${locked ? `${c.lessons.length} lessons${c.lessons.some(l => l.free) ? " · free preview" : ""}` : `${p.n}/${p.total} lessons · ${p.pct}%`}</small>${locked ? "" : `<span class="progress"><i style="width:${p.pct}%"></i></span>`}</div></a>`;
 }
 
 /* ---------- lesson player ---------- */
 export function viewLearn(cid, lid) {
   const c = S.courses.find(x => x.id === cid);
-  if (!c) return page(`<main class="wrap"><div class="empty-state" style="margin-top:2rem">${art("thali")}<b>Course not found</b><a class="btn btn-primary" href="#/dashboard">My classes</a></div></main>`);
-  if (!c.lessons.length) return page(`<main class="wrap"><div class="empty-state" style="margin-top:2rem">${art(c.art || "thali")}<b>Lessons are coming soon</b><a class="btn btn-primary" href="#/course/${esc(c.id)}">Back to course</a></div></main>`);
+  if (!c) return page(`<main class="wrap" style="padding-top:2rem">${emptyBox("book", "Course not found", "", `<a class="btn btn-primary" href="#/dashboard">My classes</a>`)}</main>`);
+  if (!c.lessons.length) return page(`<main class="wrap" style="padding-top:2rem">${emptyBox("video", "Lessons are coming soon", "", `<a class="btn btn-primary" href="#/course/${esc(c.id)}">Back to course</a>`)}</main>`);
   const done = doneMap(c.id);
   let l = c.lessons.find(x => x.id === lid);
   if (!l) l = c.lessons.find(x => !done[x.id] && canOpenLesson(c, x)) || c.lessons.find(x => canOpenLesson(c, x)) || c.lessons[0];
@@ -89,7 +84,7 @@ export function viewLearn(cid, lid) {
 }
 function lockedPlayer(c) {
   const plans = activePlans();
-  return `<div class="player"><div class="bgart">${art(c.art || "thali", "")}</div><div class="locked">${ic("lock")}<b>This lesson is for members</b><p style="color:#D9C9DF">Join a plan to open every lesson of every course.</p>
+  return `<div class="vplayer player"><div class="locked">${ic("lock")}<b>This lesson is for members</b><p>Join a plan to open every lesson of every course.</p>
     <div class="hero-ctas" style="justify-content:center">${plans[0] ? `<a class="btn btn-primary btn-sm" href="#/checkout/plan/${esc((plans.find(p => p.tag) || plans[0]).id)}">Join now ${ic("arrow")}</a>` : ""}${c.price > 0 ? `<a class="btn btn-light btn-sm" href="#/checkout/course/${esc(c.id)}">Buy this course · ${inr(c.price)}</a>` : ""}</div></div></div>`;
 }
 /** Runs after the lesson page renders: loads the protected video + recipe. */
@@ -107,7 +102,7 @@ export async function hydrateLesson() {
   slot.innerHTML = src ? `<div class="vplayer">${src.type === "iframe"
       ? `<iframe src="${esc(src.src)}" title="${esc(l.t)}" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`
       : `<video src="${esc(src.src)}" controls playsinline controlslist="nodownload" preload="metadata" data-cid="${esc(cid)}" data-lid="${esc(lid)}"></video>`}${mark ? `<span class="watermark" aria-hidden="true">${mark}</span>` : ""}</div>`
-    : `<div class="vplayer"><div class="no-video">${ic("video")}<b>Video coming soon</b><span style="color:#D9C9DF">The academy is uploading this class. The recipe is below.</span></div></div>`;
+    : `<div class="vplayer"><div class="no-video">${ic("video")}<b>Video coming soon</b><p>The academy is uploading this class. The recipe is below.</p></div></div>`;
   const v = slot.querySelector("video");
   if (v) { v.addEventListener("contextmenu", e => e.preventDefault()); v.addEventListener("ended", () => S.user && !doneMap(cid)[lid] && actions.done({ dataset: { cid, lid } })); }
   const notes = document.getElementById("notes-slot");
@@ -118,7 +113,7 @@ let lastSaved = "";
 function recipeHTML(c, ct) {
   const ing = ct.ing || [], steps = ct.steps || [];
   if (!ct.dish && !ing.length && !steps.length && !ct.notes) return "";
-  return `<aside class="card recipe" style="--tile:${esc(c.tile)}"><div class="recipe-top"><div><span class="eyebrow">${ic("note")}Recipe card</span><h3>${esc(ct.dish || "Lesson notes")}</h3>${ct.serves ? `<p class="serves">${esc(ct.serves)}</p>` : ""}</div>${art(c.art || "thali")}</div>
+  return `<aside class="card recipe"><div class="recipe-top"><span class="eyebrow">${ic("note")}Recipe card</span><h3>${esc(ct.dish || "Lesson notes")}</h3>${ct.serves ? `<p class="serves">${esc(ct.serves)}</p>` : ""}</div>
     <div class="recipe-body">${ing.length ? `<div><h4>Ingredients</h4><ul class="ing">${ing.map(x => `<li><b>${esc(x.q || "As needed")}</b><span>${esc(x.n)}</span></li>`).join("")}</ul></div>` : ""}
     ${steps.length ? `<div><h4>Method</h4><ol class="method">${steps.map(s => `<li>${esc(s)}</li>`).join("")}</ol></div>` : ""}
     ${ct.notes ? `<div><h4>Chef's notes</h4><p style="white-space:pre-line;color:var(--ink-soft);margin-top:.5rem">${esc(ct.notes)}</p></div>` : ""}</div></aside>`;
@@ -145,7 +140,7 @@ export function viewPayments() {
   return page(`<main class="wrap"><div class="page-head"><span class="eyebrow">${ic("rupee")}My account</span><h1>Payments</h1></div>${tabs("payments")}
     ${list.length ? `<div class="table-wrap"><table><thead><tr><th>Date</th><th>For</th><th class="r">Amount</th><th>Method</th><th>Reference</th><th>Status</th></tr></thead><tbody>
       ${list.map(p => `<tr><td class="num">${ftime(p.createdAt)}</td><td><b>${esc(p.itemName)}</b>${p.note ? `<span class="sub">${esc(p.note)}</span>` : ""}</td><td class="r num"><b>${inr(p.amount)}</b></td><td>${p.method === "razorpay" ? "Online" : p.method === "upi" ? "UPI" : p.method === "cash" ? "Cash" : esc(p.method || "")}</td><td class="mono">${esc(p.utr || p.razorpay?.paymentId || "—")}</td><td>${payChip(p)}</td></tr>`).join("")}
-    </tbody></table></div>` : `<div class="empty-state">${art("thali")}<b>No payments yet</b><p>When you join a plan, your receipts show up here.</p><a class="btn btn-primary" href="#/" data-then="fees">See plans</a></div>`}
+    </tbody></table></div>` : emptyBox("rupee", "No payments yet", "When you join a plan, your receipts show up here.", `<a class="btn btn-primary" href="#/" data-then="fees">See plans</a>`)}
   </main>`);
 }
 
@@ -157,7 +152,7 @@ export function viewNotifications() {
   setTimeout(markSeen, 1500);
   return page(`<main class="wrap"><div class="page-head"><span class="eyebrow">${ic("bell")}My account</span><h1>Notifications</h1></div>${tabs("notifications")}
     ${all.length ? `<div class="note-list">${all.map(n => `<div class="note ${n.createdAt > seen ? "unread" : ""}">${ic(n.to === "all" ? "star" : "bell")}<div><b>${esc(n.title)}</b><p>${esc(n.body)}</p><small class="muted">${ftime(n.createdAt)}</small></div>${n.link ? `<a class="btn btn-ghost btn-sm" href="${esc(n.link)}">Open</a>` : ""}</div>`).join("")}</div>`
-      : `<div class="empty-state">${art("thali")}<b>No notifications yet</b><p>Payment updates and news from the academy show up here.</p></div>`}
+      : emptyBox("bell", "No notifications yet", "Payment updates and news from the academy show up here.")}
   </main>`);
 }
 
@@ -196,12 +191,12 @@ export function viewCertificate(cid) {
   if (!S.user) return needLogin(`certificate/${cid}`);
   const c = S.courses.find(x => x.id === cid);
   const done = c && courseProgress(c).pct === 100 && c.lessons.length;
-  if (!c || !done || S.settings.certificates === false) return page(`<main class="wrap"><div class="empty-state" style="margin-top:2rem">${art(c?.art || "thali")}<b>Certificate not ready yet</b><p>Finish every lesson of the course to get your certificate.</p><a class="btn btn-primary" href="#/dashboard">My classes</a></div></main>`);
+  if (!c || !done || S.settings.certificates === false) return page(`<main class="wrap" style="padding-top:2rem">${emptyBox("award", "Certificate not ready yet", "Finish every lesson of the course to get your certificate.", `<a class="btn btn-primary" href="#/dashboard">My classes</a>`)}</main>`);
   const doneAt = Math.max(...Object.values(doneMap(cid)).map(Number).filter(Boolean));
   const no = `SKCA-${cid.slice(0, 3).toUpperCase()}-${S.user.uid.slice(0, 5).toUpperCase()}`;
   const s = S.settings;
   return page(`<main class="wrap cert-page"><div class="cert-actions"><a class="btn btn-ghost btn-sm" href="#/dashboard">${ic("back")}My classes</a><button class="btn btn-primary btn-sm" data-action="print">${ic("award")}Download / Print</button><span class="muted" style="align-self:center;font-size:.9rem">Choose “Save as PDF” in the print window to download.</span></div>
-    <div class="cert"><div class="toran">${TORAN}</div>
+    <div class="cert"><span class="corner tl"></span><span class="corner br"></span>
       <div class="brandline">${esc(s.hi)}</div>
       <div class="title">Certificate of Completion</div>
       <div class="lead">This certifies that</div>
@@ -209,7 +204,7 @@ export function viewCertificate(cid) {
       <div class="lead">has successfully completed the course</div>
       <div class="course">${esc(c.title)}${c.hi ? ` · ${esc(c.hi)}` : ""}</div>
       <div class="lead">${c.lessons.length} video lessons · ${hrs(c.lessons.reduce((a, l) => a + Number(l.dur || 0), 0))} of training at ${esc(s.name)}</div>
-      <div class="foot"><div class="sig"><b>${esc(s.chef?.name || s.name)}</b>${esc(s.chef?.name ? (s.chef.title || "Chef & Founder") : "Academy")}</div><div class="seal">SHRI<br>KARNI<br>✦</div><div class="sig" style="text-align:right"><b>${fdate(doneAt)}</b>Certificate no. ${esc(no)}</div></div>
+      <div class="foot"><div class="sig"><b>${esc(s.chef?.name || s.name)}</b>${esc(s.chef?.name ? (s.chef.title || "Chef & Founder") : "Academy")}</div><div class="seal">SHRI<br>KARNI</div><div class="sig" style="text-align:right"><b>${fdate(doneAt)}</b>Certificate no. ${esc(no)}</div></div>
     </div></main>`);
 }
 actions.print = () => window.print();

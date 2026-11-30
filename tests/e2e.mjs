@@ -62,8 +62,14 @@ try {
   await wait(800);
   await s.screenshot({ path: `${SHOTS}/home.png` });
   check("Home shows courses", (await s.$$(".course-card")).length === 6);
+  const ph = await newPage({ width: 390, height: 844 });
+  await ph.goto(BASE + "/#/"); await ph.waitForSelector(".course-card"); await wait(600);
+  await ph.screenshot({ path: `${SHOTS}/home-phone.png` });
+  await s.evaluate(() => document.getElementById("courses").scrollIntoView({ behavior: "instant" })); await wait(300);
+  await s.screenshot({ path: `${SHOTS}/home-courses.png` });
   await s.goto(BASE + "/#/course/rajasthani");
-  await s.waitForSelector(".ct-grid");
+  await s.waitForSelector(".ct-grid"); await wait(500);
+  await s.screenshot({ path: `${SHOTS}/course.png` });
   check("Paid lesson is locked for visitors", (await s.$$(".lesson .lock")).length === 6);
   await s.goto(BASE + "/#/learn/rajasthani/l1");
   await s.waitForSelector("#notes-slot .recipe, .vplayer .no-video", { timeout: 15000 });
@@ -83,6 +89,7 @@ try {
   check("Online payment (mock Razorpay) succeeds", (await s.textContent(".success h1")).includes("You're in"));
   await s.goto(BASE + "/#/learn/rajasthani/l2");
   await s.waitForSelector(".vplayer iframe", { timeout: 15000 });
+  await s.screenshot({ path: `${SHOTS}/learn.png` });
   check("Paid video opens after payment", (await s.getAttribute(".vplayer iframe", "src")).includes("youtube-nocookie.com/embed/dQw4w9WgXcQ"));
   check("Recipe card shows", !!(await s.$("#notes-slot .recipe")));
   await s.click('[data-action="done"]');
@@ -94,7 +101,7 @@ try {
     await F.setDoc(F.doc(db, "progress", S.user.uid), { done: { rajasthani: done } }, { merge: true });
   });
   await s.goto(BASE + "/#/dashboard");
-  await s.waitForSelector(".mcard");
+  await s.waitForSelector(".pass");
   await wait(800);
   await s.screenshot({ path: `${SHOTS}/dashboard.png` });
   check("Dashboard shows certificate", !!(await s.$('a[href="#/certificate/rajasthani"]')));

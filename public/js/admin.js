@@ -1,13 +1,12 @@
 // Admin panel — everything the academy owner manages, without touching code.
 import { S, accessOf, courseProgress, adminLogin, logout, approvePayment, rejectPayment, grantManual, setAccess, revokeCourse, saveCourse, saveContent, adminContent, deleteCourse, deleteLessonContent, savePlan, deletePlan, saveSettings, saveReview, deleteReview, setEnquiry, deleteEnquiry, broadcast, deleteNote, setStaff, changePassword, uploadFile, saveImage, storageAvailable, loadStarter, friendly, gatewayStatus } from "./data.js";
-import { esc, inr, fdate, fshort, ftime, digits, prettyPhone, ic, art, avatar, brandMark, toast, confirmBox, showImage, shrinkImage, downloadCSV, confetti, uid as rid, DAY, addMonths, LIFETIME, hrs } from "./ui.js";
+import { esc, inr, fdate, fshort, ftime, digits, prettyPhone, ic, avatar, cover, markHTML, PALETTE, courseColor, toast, confirmBox, showImage, shrinkImage, downloadCSV, confetti, uid as rid, DAY, addMonths, LIFETIME, hrs } from "./ui.js";
 import { go } from "./site.js";
 import { COURSES as STARTER_COURSES, PLANS as STARTER_PLANS } from "./starter.js";
 
 export const actions = {}, forms = {};
 const TABS = [["dash", "Dashboard", "grid"], ["payments", "Payments", "rupee"], ["students", "Students", "users"], ["courses", "Courses", "book"], ["plans", "Fees & plans", "tag"], ["reports", "Reports", "note"], ["enquiries", "Enquiries", "chat"], ["notify", "Notifications", "bell"], ["website", "Website", "sliders"], ["staff", "Staff & login", "shield"]];
-const TILES = ["#F2A900", "#E4572E", "#3FA34D", "#0F8B8D", "#EF8FB0", "#7A4DB5", "#C2185B", "#2E86AB"];
-const ARTS = [["thali", "Thali"], ["rajasthani", "Dal baati"], ["paneer", "Kadhai paneer"], ["street", "Pani puri"], ["chinese", "Noodles"], ["baking", "Cake"], ["mithai", "Jalebi & katli"]];
+const TILES = PALETTE;
 const ui = { payFilter: "pending", paySearch: "", stuFilter: "all", stuSearch: "", from: "", to: "", contents: {}, openLesson: null };
 const user = id => S.adm.users.find(u => u.id === id) || {};
 const isPaid = p => p.status === "approved" || p.status === "paid";
@@ -36,7 +35,7 @@ export function viewAdmin(tab = "dash", id = "") {
   const body = (views[tab] || dash)();
   return `<div class="admin">
     <aside class="admin-side">
-      <a class="brand" href="#/" style="text-decoration:none;color:inherit" aria-label="Open website">${brandMark}<span><b>${esc(S.settings.name.replace(/\s*chef academy\s*$/i, ""))}</b><small>Admin panel</small></span></a>
+      <a class="brand" href="#/" aria-label="Open website">${markHTML(S.settings.logo)}<span><b>${esc(S.settings.name.replace(/\s*chef academy\s*$/i, ""))}</b><small>Admin panel</small></span></a>
       <nav class="admin-nav" aria-label="Admin sections">${TABS.map(([k, label, i]) => `<a href="#/admin/${k}" class="anav" aria-current="${k === cur}">${ic(i)}${label}${counts[k] ? `<span class="count num">${counts[k]}</span>` : ""}</a>`).join("")}</nav>
       <div class="who">${avatar(S.user.displayName || "Admin")}<div><b>${esc(S.user.displayName || "Admin")}</b>${S.isOwner ? "Owner" : "Staff"} · <button class="linkish" data-action="admin-logout" style="color:inherit">Log out</button></div></div>
     </aside>
@@ -46,7 +45,7 @@ export function viewAdmin(tab = "dash", id = "") {
 const top = (title, sub, extra = "") => `<div class="admin-top"><div><h1>${title}</h1><p>${sub}</p></div><div class="top-acts">${extra}<a class="bell" href="#/admin/payments" aria-label="Payments waiting">${ic("bell")}${S.adm.payments.some(p => p.status === "pending") ? `<i>${S.adm.payments.filter(p => p.status === "pending").length}</i>` : ""}</a><a class="btn btn-ghost btn-sm" href="#/">${ic("eye")}View website</a></div></div>`;
 function loginView() {
   return `<main class="admin-login"><form class="auth-card" data-form="admin-login" novalidate>
-    <div style="display:flex;gap:.7rem;align-items:center">${brandMark}<div><b style="font-family:var(--f-display);font-size:1.2rem">${esc(S.settings.name)}</b><div class="muted" style="font-size:.85rem;font-weight:700">Admin panel</div></div></div>
+    <div class="brand">${markHTML(S.settings.logo)}<div><b style="font-family:var(--f-display);font-size:1.15rem">${esc(S.settings.name)}</b><div class="muted" style="font-size:.85rem;font-weight:700">Admin panel</div></div></div>
     <h1>Admin login</h1>
     ${S.user && !S.isAdmin ? `<p class="form-msg bad">You're logged in as a student (${esc(S.user.email)}). Log in with the admin username below.</p>` : ""}
     <div class="field"><label for="ad-user">Username</label><input class="input" id="ad-user" name="username" autocomplete="username" required></div>
@@ -95,7 +94,7 @@ function dash() {
       <div class="panel"><div class="panel-head"><h2>Plans ending soon</h2><span class="muted" style="font-size:.85rem;font-weight:600">Send a renewal reminder</span></div>
         <div class="list">${expiring.length ? expiring.slice(0, 8).map(u => `<div class="list-row"><div class="person">${avatar(u.name || "?")}<div style="min-width:0"><b>${esc(u.name)}</b><small>ends ${fdate(untilOf(u.id))} · ${Math.max(0, Math.ceil((untilOf(u.id) - now) / DAY))} days left</small></div></div>${u.phone ? `<a class="btn btn-sm wa" href="https://wa.me/91${digits(u.phone).slice(-10)}?text=${encodeURIComponent(`Namaste ${u.name.split(" ")[0]}, your ${S.settings.name} access ends on ${fdate(untilOf(u.id))}. Renew to keep learning: ${location.origin}`)}" target="_blank" rel="noopener">${ic("chat")}Remind</a>` : ""}</div>`).join("") : `<p class="empty">${ic("check")}No plans end in the next 10 days.</p>`}</div></div>
       <div class="panel"><div class="panel-head"><h2>Most watched courses</h2><span class="muted" style="font-size:.85rem;font-weight:600">Lessons completed</span></div>
-        <div class="hbars">${watched.length ? watched.map(w => `<div class="hbar" style="--tile:${esc(w.c.tile)}"><div><span>${esc(w.c.title)}</span><span class="num muted">${w.n}</span></div><div class="track2"><i style="width:${Math.round(w.n / wmax * 100)}%"></i></div></div>`).join("") : `<p class="empty">No courses yet.</p>`}</div></div>
+        <div class="hbars">${watched.length ? watched.map(w => `<div class="hbar" style="--tile:${esc(courseColor(w.c))}"><div><span>${esc(w.c.title)}</span><span class="num muted">${w.n}</span></div><div class="track2"><i style="width:${Math.round(w.n / wmax * 100)}%"></i></div></div>`).join("") : `<p class="empty">No courses yet.</p>`}</div></div>
     </div>`;
 }
 const kpi = (label, icon, value, sub, style, cls = "") => `<div class="kpi ${cls}" style="${style}"><div class="k-top"><span>${label}</span><span class="kb">${ic(icon)}</span></div><b>${value}</b><small>${sub}</small></div>`;
@@ -103,7 +102,7 @@ function barChart(months, h = 250) {
   const W = 620, H = h, L = 52, Rr = 8, T = 28, B = 32;
   const max = Math.max(1000, ...months.map(m => m.v)), topV = Math.ceil(max / 2000) * 2000;
   const ih = H - T - B, bw = (W - L - Rr) / months.length, y = val => T + ih - (val / topV) * ih;
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Fees collected per month"><defs><linearGradient id="gBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--rani)"/><stop offset="1" style="stop-color:var(--genda)"/></linearGradient></defs>
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Fees collected per month"><defs><linearGradient id="gBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--leaf)"/><stop offset="1" style="stop-color:var(--kesar)"/></linearGradient></defs>
     ${[0, topV / 2, topV].map(val => `<line x1="${L}" x2="${W - Rr}" y1="${y(val)}" y2="${y(val)}" ${val ? 'stroke-dasharray="4 6"' : ""}/><text x="${L - 10}" y="${y(val) + 4}" text-anchor="end">₹${val >= 1000 ? Math.round(val / 100) / 10 + "k" : val}</text>`).join("")}
     ${months.map((m, i) => { const x = L + i * bw + bw * .2, w = bw * .6, hh = Math.max(m.v ? 4 : 0, T + ih - y(m.v)); return `<g><rect class="bar ${i === months.length - 1 ? "now" : ""}" x="${x.toFixed(1)}" y="${(T + ih - hh).toFixed(1)}" width="${w.toFixed(1)}" height="${hh.toFixed(1)}" rx="${Math.min(10, w / 3).toFixed(1)}" fill="url(#gBar)"><title>${m.label}: ${inr(m.v)}</title></rect>${m.v && months.length <= 8 ? `<text class="val" x="${(x + w / 2).toFixed(1)}" y="${(T + ih - hh - 8).toFixed(1)}" text-anchor="middle">${inr(m.v)}</text>` : ""}<text x="${(x + w / 2).toFixed(1)}" y="${H - 8}" text-anchor="middle">${m.label}</text></g>`; }).join("")}
   </svg>`;
@@ -190,7 +189,7 @@ function studentDetail(uidv) {
     <div style="display:grid;gap:1rem;align-content:start">
       <div class="panel"><div class="person">${avatar(u.name || "?")}<div><b style="font-size:1.15rem">${esc(u.name)}</b><span class="sub">Student since ${fdate(u.createdAt)}</span></div></div>
         <dl class="kv"><dt>Mobile</dt><dd>${esc(prettyPhone(u.phone)) || "—"}</dd><dt>Email</dt><dd>${esc(u.email)}</dd><dt>City</dt><dd>${esc(u.city || "—")}</dd><dt>Last lesson</dt><dd>${prog.last ? `${esc(S.courses.find(c => c.id === prog.last.cid)?.title || "")} · ${ftime(prog.last.at)}` : "—"}</dd></dl></div>
-      <div class="panel"><div class="panel-head"><h2>Learning progress</h2></div><div class="hbars">${S.courses.map(c => { const p = courseProgress(c, prog); return `<div class="hbar" style="--tile:${esc(c.tile)}"><div><span>${esc(c.title)}</span><span class="num muted">${p.n}/${p.total}</span></div><div class="track2"><i style="width:${p.pct}%"></i></div></div>`; }).join("")}</div></div>
+      <div class="panel"><div class="panel-head"><h2>Learning progress</h2></div><div class="hbars">${S.courses.map(c => { const p = courseProgress(c, prog); return `<div class="hbar" style="--tile:${esc(courseColor(c))}"><div><span>${esc(c.title)}</span><span class="num muted">${p.n}/${p.total}</span></div><div class="track2"><i style="width:${p.pct}%"></i></div></div>`; }).join("")}</div></div>
     </div></div>`;
 }
 forms.grant = async f => {
@@ -208,16 +207,16 @@ actions.block = async b => { const raw = S.adm.access[b.dataset.uid] || {}; awai
 /* ---------- courses ---------- */
 function courses() {
   return top("Courses", `${S.courses.length} courses · ${S.courses.reduce((a, c) => a + c.lessons.length, 0)} lessons`, `<button class="btn btn-primary btn-sm" data-action="new-course">${ic("plus")}New course</button>`) + `
-    ${S.courses.length ? `<div class="admin-courses">${S.courses.map((c, i) => `<div class="ac-row" style="--tile:${esc(c.tile)}"><div class="ac-head"><div class="mini" style="position:relative;isolation:isolate">${c.cover ? `<img src="${esc(c.cover)}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">` : art(c.art || "thali", "")}</div>
+    ${S.courses.length ? `<div class="admin-courses">${S.courses.map((c, i) => `<div class="ac-row"><div class="ac-head">${cover(c)}
       <div style="min-width:0"><span class="hi">${esc(c.hi || "")}</span><h3>${esc(c.title)}</h3><span class="muted num" style="font-size:.88rem;font-weight:600">${c.lessons.length} lessons · ${c.isFree ? "Free course" : c.price > 0 ? `${inr(c.price)} alone · in all plans` : "In all plans"}${c.published ? "" : " · Hidden"}</span></div>
       <div class="acts"><button class="btn btn-ghost btn-sm" data-action="move-course" data-id="${esc(c.id)}" data-dir="-1" ${i ? "" : "disabled"} aria-label="Move up">↑</button><button class="btn btn-ghost btn-sm" data-action="move-course" data-id="${esc(c.id)}" data-dir="1" ${i < S.courses.length - 1 ? "" : "disabled"} aria-label="Move down">↓</button><label class="toggle"><input type="checkbox" data-change="publish" data-id="${esc(c.id)}" ${c.published ? "checked" : ""}>${c.published ? "On website" : "Hidden"}</label><a class="btn btn-primary btn-sm" href="#/admin/course/${esc(c.id)}">Edit</a></div></div></div>`).join("")}</div>`
-      : `<div class="empty-state">${art("thali")}<b>No courses yet</b><p>Create your first course, or load the starter content from the dashboard.</p><button class="btn btn-primary" data-action="new-course">${ic("plus")}New course</button></div>`}`;
+      : `<div class="empty-state">${ic("book")}<b>No courses yet</b><p>Create your first course, or load the starter content from the dashboard.</p><button class="btn btn-primary" data-action="new-course">${ic("plus")}New course</button></div>`}`;
 }
 actions["new-course"] = async () => {
   const r = await confirmBox({ title: "New course", ok: "Create", html: `<div class="field"><label for="nc-t">Course name</label><input class="input" id="nc-t" name="title" placeholder="e.g. South Indian Breakfast" maxlength="80"></div><div class="field"><label for="nc-h">Name in Hindi <span class="muted">(optional)</span></label><input class="input" id="nc-h" name="hi" placeholder="e.g. दक्षिण भारतीय नाश्ता" maxlength="80"></div>` });
   if (!r || !r.title?.trim()) return;
   const id = r.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) + "-" + rid().slice(0, 4);
-  await saveCourse({ id, title: r.title.trim(), hi: (r.hi || "").trim(), level: "Beginner", blurb: "", about: "", tile: TILES[S.courses.length % TILES.length], art: "thali", cover: "", price: 0, accessMonths: 0, isFree: false, published: false, order: S.courses.length, lessons: [] });
+  await saveCourse({ id, title: r.title.trim(), hi: (r.hi || "").trim(), level: "Beginner", blurb: "", about: "", tile: TILES[S.courses.length % TILES.length], cover: "", price: 0, accessMonths: 0, isFree: false, published: false, order: S.courses.length, lessons: [] });
   toast("Course created. Add lessons, then switch it on.");
   go(`#/admin/course/${id}`);
 };
@@ -254,8 +253,8 @@ function courseEditor(cid) {
         <div class="field"><label for="ce-blurb">One-line description</label><input class="input" id="ce-blurb" name="blurb" value="${esc(c.blurb || "")}" maxlength="200"></div>
         <div class="field"><label for="ce-about">Full description <span class="muted">(optional)</span></label><textarea class="textarea" id="ce-about" name="about" maxlength="3000">${esc(c.about || "")}</textarea></div>
         <div class="form-row"><div class="field"><label for="ce-level">Level</label><select class="select" id="ce-level" name="level">${["Beginner", "Intermediate", "Advanced", "All levels"].map(x => `<option ${c.level === x ? "selected" : ""}>${x}</option>`).join("")}</select></div>
-          <div class="field"><label for="ce-art">Picture</label><select class="select" id="ce-art" name="art">${ARTS.map(([k, l]) => `<option value="${k}" ${c.art === k ? "selected" : ""}>${l}</option>`).join("")}</select></div></div>
-        <div class="field"><label>Colour</label><div style="display:flex;gap:.4rem;flex-wrap:wrap">${TILES.map(t => `<label style="cursor:pointer"><input type="radio" name="tile" value="${t}" ${c.tile === t ? "checked" : ""} style="position:absolute;opacity:0"><span style="display:block;width:34px;height:34px;border-radius:10px;background:${t};outline:${c.tile === t ? "3px solid var(--ink)" : "none"};outline-offset:2px"></span></label>`).join("")}</div></div>
+          <div class="field"><label>Preview</label>${cover(c, "", "")}</div></div>
+        <div class="field"><label>Cover colour</label><div class="swatches" role="radiogroup" aria-label="Cover colour">${TILES.map(t => `<label><input type="radio" name="tile" value="${t}" ${courseColor(c) === t ? "checked" : ""} aria-label="Colour ${t}"><span style="background:${t}"></span></label>`).join("")}</div></div>
         <div class="field"><label>Cover photo <span class="muted">(optional, replaces the drawing)</span></label><div class="upload">${c.cover ? `<img class="thumb-prev" src="${esc(c.cover)}" alt="">` : ""}<input type="file" accept="image/*" data-upload="cover" data-cid="${esc(c.id)}" aria-label="Upload cover photo">${c.cover ? `<button type="button" class="btn btn-ghost btn-xs" data-action="clear-cover" data-cid="${esc(c.id)}">Remove</button>` : ""}<span class="bar-prog" hidden><i></i></span></div></div>
         <div style="border-top:1px dashed var(--line);padding-top:1rem;display:grid;gap:1rem"><b>Price</b>
           <label class="check"><input type="checkbox" name="isFree" ${c.isFree ? "checked" : ""}> Free course (every lesson open to everyone)</label>
@@ -290,7 +289,7 @@ forms.course = async f => {
   if (!v(f, "title")) return setErr(f, "Give the course a name.");
   const price = Number(digits(v(f, "price"))) || 0;
   try {
-    await saveCourse({ ...c, title: v(f, "title"), hi: v(f, "hi"), blurb: v(f, "blurb"), about: v(f, "about"), level: v(f, "level"), art: v(f, "art"), tile: f.querySelector("[name=tile]:checked")?.value || c.tile, isFree: f.elements.isFree.checked, price, accessMonths: Number(digits(v(f, "accessMonths"))) || 0, published: f.elements.published.checked });
+    await saveCourse({ ...c, title: v(f, "title"), hi: v(f, "hi"), blurb: v(f, "blurb"), about: v(f, "about"), level: v(f, "level"), tile: f.querySelector("[name=tile]:checked")?.value || c.tile, isFree: f.elements.isFree.checked, price, accessMonths: Number(digits(v(f, "accessMonths"))) || 0, published: f.elements.published.checked });
     setErr(f, ""); toast("Course saved.");
   } catch (e) { setErr(f, friendly(e)); }
 };
@@ -391,7 +390,7 @@ function plans() {
       <p class="form-msg bad" data-err hidden></p>
       <div style="display:flex;justify-content:space-between;gap:.5rem;flex-wrap:wrap"><button class="btn btn-primary btn-sm" type="submit">${ic("check")}Save plan</button><button type="button" class="btn btn-bad btn-sm" data-action="delete-plan" data-id="${esc(p.id)}">${ic("trash")}Delete</button></div>
     </form>`; }).join("")}</div>
-    ${!S.plans.length ? `<div class="empty-state">${art("thali")}<b>No plans yet</b><p>Add a plan so students can join.</p></div>` : ""}`;
+    ${!S.plans.length ? `<div class="empty-state">${ic("tag")}<b>No plans yet</b><p>Add a plan so students can join.</p></div>` : ""}`;
 }
 forms.plan = async f => {
   const p = S.plans.find(x => x.id === f.dataset.id);
@@ -440,7 +439,7 @@ function enquiries() {
   const list = S.adm.enquiries;
   return top("Enquiries", "Messages from the website's contact form") + (list.length ? `<div class="panel">${list.map(e => `<div class="eq-card">${avatar(e.name || "?")}<div style="min-width:0"><b>${esc(e.name)}</b> <span class="chip dot ${e.status === "new" ? "wait" : "ok"}" style="margin-left:.3rem">${e.status === "new" ? "New" : "Contacted"}</span><div class="muted num" style="font-size:.85rem;font-weight:600">${esc(prettyPhone(e.phone))} · ${ftime(e.createdAt)}</div>${e.msg ? `<div class="msg">${esc(e.msg)}</div>` : ""}</div>
       <div class="acts"><a class="btn btn-sm wa" href="https://wa.me/91${digits(e.phone).slice(-10)}?text=${encodeURIComponent(`Namaste ${e.name}, this is ${S.settings.name}. `)}" target="_blank" rel="noopener">${ic("chat")}WhatsApp</a>${e.status === "new" ? `<button class="btn btn-ghost btn-sm" data-action="eq-done" data-id="${e.id}">${ic("check")}Mark contacted</button>` : ""}<button class="btn btn-bad btn-sm" data-action="eq-del" data-id="${e.id}" aria-label="Delete enquiry">${ic("trash")}</button></div></div>`).join("")}</div>`
-    : `<div class="empty-state">${art("thali")}<b>No enquiries yet</b><p>Messages from the website's contact form show up here.</p></div>`);
+    : `<div class="empty-state">${ic("chat")}<b>No enquiries yet</b><p>Messages from the website's contact form show up here.</p></div>`);
 }
 actions["eq-done"] = async b => { await setEnquiry(b.dataset.id, "contacted"); toast("Marked as contacted."); };
 actions["eq-del"] = async b => { if (await confirmBox({ title: "Delete this enquiry?", ok: "Delete", danger: true })) await deleteEnquiry(b.dataset.id); };
