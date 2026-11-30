@@ -4,6 +4,11 @@ Sab kuch free tier me chalta hai. Online payment (Razorpay) ke liye Firebase ka 
 Chhoti academy ke liye iska bill aam taur pe ₹0 ya kuch rupaye mahina aata hai (free limit kaafi badi hai).
 Card daalna padta hai, aur budget alert ₹100 ka laga sakte ho.
 
+> **Free (Spark) plan pe bhi chalta hai.** Website, login, courses, UPI QR payment + admin approval, progress,
+> certificates sab free me. Photos database me chhoti karke save hoti hain. Videos YouTube (Unlisted) / Vimeo link se.
+> Sirf ye do cheezein Blaze plan maangti hain: **Razorpay se automatic online payment** aur **video file upload**.
+> Baad me Blaze le lo to bas "Deploy website" dobara chalao — dono apne aap chalu ho jayenge.
+
 ## 1. Firebase project banao
 1. https://console.firebase.google.com → **Add project** → naam: `shri-karni-chef-academy` (jo **Project ID** mile, use note karo).
 2. Google Analytics: off chalega.

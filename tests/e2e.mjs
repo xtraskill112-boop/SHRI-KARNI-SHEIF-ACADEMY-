@@ -129,6 +129,8 @@ try {
   check("Student can't submit a wrong amount", sec.cheapPayment === "permission-denied");
   check("Student can't approve their own payment", sec.selfApprove === "permission-denied");
   await t.fill("#co-utr", "416398201745");
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACgAAAAoCAIAAAADnC86AAAAMElEQVR4nO3NQQkAAAgEsOthOWMbxxKCn8H+y1S/iFgsFovFYrFYLBaLxWKxWHxnAWXkRzmRoeq0AAAAAElFTkSuQmCC", "base64");
+  await t.setInputFiles("#co-proof", { name: "paid.png", mimeType: "image/png", buffer: png });
   await t.screenshot({ path: `${SHOTS}/checkout-upi-phone.png`, fullPage: false });
   await t.click('[data-form="upi"] [type=submit]');
   await t.waitForSelector(".success", { timeout: 20000 });
@@ -145,6 +147,7 @@ try {
   await a.goto(BASE + "/#/admin/payments");
   await a.waitForSelector('[data-action="approve"]', { timeout: 15000 });
   await a.screenshot({ path: `${SHOTS}/admin-payments.png` });
+  check("Payment screenshot reaches the admin (free plan, no Storage)", ((await a.getAttribute("img.proof", "src").catch(() => "")) || "").startsWith("data:image/jpeg"));
   await a.click('[data-action="approve"]');
   check("Admin approves UPI payment", await a.waitForFunction(() => document.querySelector("#toast").textContent.includes("Approved"), null, { timeout: 15000 }).then(() => true, () => false));
   await t.goto(BASE + "/#/learn/rajasthani/l2");

@@ -230,6 +230,20 @@ export async function shrinkImage(file, max = 1400, quality = .82) {
   const blob = await new Promise(r => c.toBlob(r, "image/jpeg", quality));
   return blob && blob.size < file.size ? new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" }) : file;
 }
+/** Photo → small JPEG data URL (used when Firebase Storage isn't available on the free plan). */
+export async function imageDataURL(file, max = 800, maxBytes = 180000) {
+  const bmp = await createImageBitmap(file);
+  let size = max, q = .78, out = "";
+  for (let i = 0; i < 6; i++) {
+    const scale = Math.min(1, size / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas"); c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+    const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(bmp, 0, 0, c.width, c.height);
+    out = c.toDataURL("image/jpeg", q);
+    if (out.length * .75 <= maxBytes) break;
+    q = Math.max(.5, q - .1); size = Math.round(size * .85);
+  }
+  return out;
+}
 export function downloadCSV(name, rows) {
   const csv = rows.map(r => r.map(v => { const s = String(v ?? ""); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(",")).join("\n");
   const a = document.createElement("a");

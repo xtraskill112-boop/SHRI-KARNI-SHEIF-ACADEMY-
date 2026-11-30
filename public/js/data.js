@@ -1,6 +1,6 @@
 // App state, live Firestore listeners and every write the website makes.
 import { auth, db, storage, A, F, ST, call } from "./fb.js";
-import { addMonths, LIFETIME, uid as rid, digits } from "./ui.js";
+import { addMonths, LIFETIME, uid as rid, digits, imageDataURL, shrinkImage } from "./ui.js";
 
 const { doc, collection, query, where, orderBy, limit, onSnapshot, getDoc, setDoc, updateDoc, deleteDoc, writeBatch, getDocs } = F;
 
@@ -197,12 +197,25 @@ export async function uploadFile(path, file, onProgress) {
   await new Promise((res, rej) => task.on("state_changed", s => onProgress?.(s.bytesTransferred / s.totalBytes), rej, res));
   return ST.getDownloadURL(ref);
 }
+let storageOk = true;
+// The deploy workflow sets settings/site.storage = true only when a Storage bucket exists (Blaze plan).
+const storageOn = () => !!storage && storageOk && S.settings.storage === true;
+/** Saves a photo: Firebase Storage when available (Blaze plan), otherwise a small image stored in the database. */
+export async function saveImage(path, file, onProgress, max = 800) {
+  if (storageOn()) {
+    try { return await uploadFile(path, await shrinkImage(file, 1400), onProgress); }
+    catch (e) { if (e.code === "storage/unauthorized" && S.isAdmin) throw e; storageOk = false; }
+  }
+  onProgress?.(1);
+  return imageDataURL(file, max);
+}
+export const storageAvailable = () => storageOn();
 export async function submitUpiPayment({ kind, itemId, utr, proof }) {
   const item = kind === "plan" ? S.plans.find(p => p.id === itemId) : S.courses.find(c => c.id === itemId);
   if (!item) throw new Error("That plan or course is no longer available.");
   const payRef = doc(collection(db, "payments"));
   let proofUrl = "";
-  if (proof) proofUrl = await uploadFile(`proofs/${S.user.uid}/${payRef.id}.jpg`, proof).catch(() => "");
+  if (proof) proofUrl = await saveImage(`proofs/${S.user.uid}/${payRef.id}.jpg`, proof, null, 900).catch(() => "");
   const b = writeBatch(db);
   b.set(payRef, {
     uid: S.user.uid, name: S.profile?.name || S.user.displayName || "", phone: S.profile?.phone || "", email: S.user.email || "",

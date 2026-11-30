@@ -1,5 +1,5 @@
 // Admin panel — everything the academy owner manages, without touching code.
-import { S, accessOf, courseProgress, adminLogin, logout, approvePayment, rejectPayment, grantManual, setAccess, revokeCourse, saveCourse, saveContent, adminContent, deleteCourse, deleteLessonContent, savePlan, deletePlan, saveSettings, saveReview, deleteReview, setEnquiry, deleteEnquiry, broadcast, deleteNote, setStaff, changePassword, uploadFile, loadStarter, friendly, gatewayStatus } from "./data.js";
+import { S, accessOf, courseProgress, adminLogin, logout, approvePayment, rejectPayment, grantManual, setAccess, revokeCourse, saveCourse, saveContent, adminContent, deleteCourse, deleteLessonContent, savePlan, deletePlan, saveSettings, saveReview, deleteReview, setEnquiry, deleteEnquiry, broadcast, deleteNote, setStaff, changePassword, uploadFile, saveImage, storageAvailable, loadStarter, friendly, gatewayStatus } from "./data.js";
 import { esc, inr, fdate, fshort, ftime, digits, prettyPhone, ic, art, avatar, brandMark, toast, confirmBox, showImage, shrinkImage, downloadCSV, confetti, uid as rid, DAY, addMonths, LIFETIME, hrs } from "./ui.js";
 import { go } from "./site.js";
 import { COURSES as STARTER_COURSES, PLANS as STARTER_PLANS } from "./starter.js";
@@ -274,7 +274,7 @@ function lessonEditor(c, l, i, ct) {
     <form class="lbody form" data-form="lesson" data-cid="${esc(c.id)}" data-lid="${esc(l.id)}" novalidate>
       <div class="form-row"><div class="field"><label for="le-t-${l.id}">Title</label><input class="input" id="le-t-${l.id}" name="t" value="${esc(l.t)}" maxlength="120"></div><div class="field"><label for="le-d-${l.id}">Length (minutes)</label><input class="input num" id="le-d-${l.id}" name="dur" inputmode="numeric" value="${l.dur || ""}"></div></div>
       <label class="check"><input type="checkbox" name="free" ${l.free ? "checked" : ""}> Free demo lesson (anyone can watch)</label>
-      <div class="field"><label for="le-v-${l.id}">Video</label><input class="input" id="le-v-${l.id}" name="video" value="${esc(ct.video || "")}" placeholder="YouTube (unlisted), Vimeo or Google Drive link"><span class="hint">Paste a link, or upload the video file:</span>
+      <div class="field"><label for="le-v-${l.id}">Video</label><input class="input" id="le-v-${l.id}" name="video" value="${esc(ct.video || "")}" placeholder="YouTube (unlisted), Vimeo or Google Drive link"><span class="hint">Paste a link${storageAvailable() ? ", or upload the video file:" : ". Tip: upload on YouTube as <b>Unlisted</b> and paste the link."}</span>
         <div class="upload"><input type="file" accept="video/*" data-upload="video" data-cid="${esc(c.id)}" data-lid="${esc(l.id)}" aria-label="Upload video file"><span class="bar-prog" hidden><i></i></span><span class="muted num" data-pct></span></div></div>
       <div class="form-row"><div class="field"><label for="le-dish-${l.id}">Recipe name</label><input class="input" id="le-dish-${l.id}" name="dish" value="${esc(ct.dish || "")}" maxlength="80"></div><div class="field"><label for="le-sv-${l.id}">Serves / makes</label><input class="input" id="le-sv-${l.id}" name="serves" value="${esc(ct.serves || "")}" maxlength="60" placeholder="Serves 4"></div></div>
       <div class="field"><label for="le-ing-${l.id}">Ingredients <span class="muted">(one per line: quantity | item)</span></label><textarea class="textarea mono" id="le-ing-${l.id}" name="ing" placeholder="250 g | Gehun ka atta">${esc((ct.ing || []).map(x => `${x.q} | ${x.n}`).join("\n"))}</textarea></div>
@@ -340,7 +340,7 @@ export const uploads = {
   async cover(input) {
     const c = S.courses.find(x => x.id === input.dataset.cid), file = input.files[0]; if (!file) return;
     const bar = input.parentElement.querySelector(".bar-prog"); bar.hidden = false;
-    try { const url = await uploadFile(`public/courses/${c.id}-${Date.now()}.jpg`, await shrinkImage(file, 1400), p => bar.firstElementChild.style.width = Math.round(p * 100) + "%"); await saveCourse({ ...c, cover: url }); toast("Cover photo uploaded."); }
+    try { const url = await saveImage(`public/courses/${c.id}-${Date.now()}.jpg`, file, p => bar.firstElementChild.style.width = Math.round(p * 100) + "%", 900); await saveCourse({ ...c, cover: url }); toast("Cover photo uploaded."); }
     catch (e) { toast(friendly(e), "bad"); bar.hidden = true; }
   },
   async video(input) {
@@ -349,18 +349,21 @@ export const uploads = {
     const wrap = input.parentElement, bar = wrap.querySelector(".bar-prog"), pct = wrap.querySelector("[data-pct]");
     bar.hidden = false; input.disabled = true;
     try {
+      if (!storageAvailable()) throw new Error("Video file upload needs Firebase Storage (Blaze plan). Upload the video to YouTube as Unlisted and paste its link above.");
       const url = await uploadFile(`videos/${cid}/${lid}/${Date.now()}-${file.name.replace(/[^\w.-]/g, "_")}`, file, p => { bar.firstElementChild.style.width = Math.round(p * 100) + "%"; pct.textContent = Math.round(p * 100) + "%"; });
       await saveContent(cid, lid, { video: url });
       const field = document.getElementById(`le-v-${lid}`); if (field) field.value = url;
       if (ui.contents[cid] && ui.contents[cid] !== "loading") ui.contents[cid][lid] = { ...(ui.contents[cid][lid] || {}), video: url };
       pct.textContent = "Uploaded"; toast("Video uploaded and saved.");
-    } catch (e) { toast(friendly(e), "bad"); pct.textContent = ""; bar.hidden = true; }
+    } catch (e) { toast(/storage\/(unknown|object-not-found|bucket-not-found|unauthorized)/.test(e.code || "") ? "Video file upload needs Firebase Storage (Blaze plan). Upload the video to YouTube as Unlisted and paste its link above." : friendly(e), "bad"); pct.textContent = ""; bar.hidden = true; input.value = ""; }
     input.disabled = false;
   },
   async chef(input) { const url = await upImg(input, "chef"); if (url) { await saveSettings({ chef: { ...S.settings.chef, photo: url } }); toast("Chef photo updated."); } },
   async logo(input) { const url = await upImg(input, "logo", 400); if (url) { await saveSettings({ logo: url }); toast("Logo updated."); } },
   async gallery(input) {
-    const files = [...input.files].slice(0, 12); const urls = [];
+    const room = Math.max(0, 12 - (S.settings.gallery || []).length);
+    if (!room) return toast("The gallery holds 12 photos. Remove one to add another.", "bad");
+    const files = [...input.files].slice(0, room); const urls = [];
     for (const f of files) { const one = { files: [f], parentElement: input.parentElement }; const u = await upImg(one, "gallery"); if (u) urls.push(u); }
     if (urls.length) { await saveSettings({ gallery: [...(S.settings.gallery || []), ...urls] }); toast(`${urls.length} photo(s) added.`); }
   },
@@ -369,7 +372,7 @@ export const uploads = {
 async function upImg(input, folder, max = 1400) {
   const file = input.files[0]; if (!file) return "";
   const bar = input.parentElement?.querySelector?.(".bar-prog"); if (bar) bar.hidden = false;
-  try { return await uploadFile(`public/${folder}/${Date.now()}-${rid()}.jpg`, await shrinkImage(file, max), p => bar && (bar.firstElementChild.style.width = Math.round(p * 100) + "%")); }
+  try { return await saveImage(`public/${folder}/${Date.now()}-${rid()}.jpg`, file, p => bar && (bar.firstElementChild.style.width = Math.round(p * 100) + "%"), Math.min(max, folder === "gallery" ? 700 : 800)); }
   catch (e) { toast(friendly(e), "bad"); return ""; } finally { if (bar) setTimeout(() => bar.hidden = true, 600); }
 }
 
@@ -485,7 +488,7 @@ function website() {
     </div>
     <div style="display:grid;gap:1rem;align-content:start">
       <form class="panel form set-sec" data-form="pay" novalidate><h2>${ic("qr")}Payments</h2>
-        <div class="notice ${S.gateway?.enabled ? "" : "wait"}" style="margin:0;${S.gateway?.enabled ? "background:var(--hara-soft);color:var(--hara)" : ""}"><p>${ic(S.gateway?.enabled ? "check" : "info")}${S.gateway === null ? "Checking online payments…" : S.gateway.enabled ? "Online payments (Razorpay) are ON. Access opens automatically after payment." : "Online payments (Razorpay) are OFF. Add the Razorpay keys (see SETUP guide) to switch them on."}</p></div>
+        <div class="notice ${S.gateway?.enabled ? "" : "wait"}" style="margin:0;${S.gateway?.enabled ? "background:var(--hara-soft);color:var(--hara)" : ""}"><p>${ic(S.gateway?.enabled ? "check" : "info")}${S.gateway === null ? "Checking online payments…" : S.gateway.enabled ? "Online payments (Razorpay) are ON. Access opens automatically after payment." : "Online payments (Razorpay) are OFF — they need the Firebase Blaze plan and Razorpay keys. Students pay by UPI QR and you approve them in Payments, so fill in the UPI ID below."}</p></div>
         <div class="form-row">${f("upi", "UPI ID for direct payments", s.upi, 'placeholder="yourname@okaxis"')}${f("payee", "Name on the UPI account", s.payee)}</div>
         <span class="hint">With a UPI ID, students can also scan a QR and pay you directly. You approve those in Payments. Leave empty to hide this option.</span>
         <p class="form-msg bad" data-err hidden></p><div><button class="btn btn-primary" type="submit">${ic("check")}Save</button></div></form>

@@ -104,6 +104,9 @@ jobs:
         run: |
           ONLY="hosting,firestore"
           [ "$STORAGE" = "1" ] && ONLY="$ONLY,storage"
+          if [ "$BLAZE" != "1" ]; then # free plan: no Cloud Functions, so no webhook rewrite
+            node -e 'const f=require("./firebase.json"); delete f.hosting.rewrites; delete f.functions; require("fs").writeFileSync("firebase.json", JSON.stringify(f,null,2))'
+          fi
           npx firebase deploy --only "$ONLY" --project "$PROJECT_ID" --non-interactive --force
 
       - name: Deploy payment functions
@@ -111,6 +114,16 @@ jobs:
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ steps.gauth.outputs.credentials_file_path }}
         run: npx firebase deploy --only functions --project "$PROJECT_ID" --non-interactive --force
+
+      - name: Tell the website what this plan supports
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ steps.gauth.outputs.credentials_file_path }}
+        run: |
+          node -e '
+            const admin = require("./functions/node_modules/firebase-admin");
+            admin.initializeApp({ projectId: process.env.PROJECT_ID });
+            admin.firestore().doc("settings/site").set({ storage: process.env.STORAGE === "1" }, { merge: true })
+              .then(() => { console.log("storage:", process.env.STORAGE === "1"); process.exit(0); }, e => { console.error(e.message); process.exit(1); });'
 
       - name: Admin login
         env:

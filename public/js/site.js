@@ -324,7 +324,7 @@ forms.upi = async (f, ui, rerender) => {
   busy(f, true); setErr(f, "");
   try {
     const file = f.elements.proof?.files?.[0];
-    const proof = file ? await shrinkImage(file, 1400) : null;
+    const proof = file || null;
     const id = await submitUpiPayment({ kind: f.dataset.kind, itemId: f.dataset.id, utr, proof });
     const item = f.dataset.kind === "plan" ? S.plans.find(p => p.id === f.dataset.id) : S.courses.find(c => c.id === f.dataset.id);
     ui.paid = { id, status: "pending", utr, itemName: f.dataset.kind === "plan" ? `${item.name} plan` : item.title };
