@@ -267,7 +267,10 @@ export function viewCredits() {
 }
 
 /* ---------- checkout ---------- */
-const upiLink = (amount, note) => { const e = encodeURIComponent; return `upi://pay?pa=${e(ST().upi)}&pn=${e(ST().payee || ST().name)}&am=${Number(amount).toFixed(2)}&cu=INR&tn=${e(note)}`; };
+const UPI_NOTE = "REGISTRATION";
+// upi:// for the QR code (read by UPI apps); upi.pe for the button (opens the app on a phone, shows a QR on a computer)
+const upiLink = amount => { const e = encodeURIComponent; return `upi://pay?pa=${e(ST().upi)}&pn=${e(ST().payee || ST().name)}&am=${Number(amount).toFixed(2)}&cu=INR&tn=${e(UPI_NOTE)}`; };
+const upiPayLink = amount => `https://upi.pe/${encodeURIComponent(ST().upi).replace("%40", "@")}/${Number(amount).toFixed(2)}?${new URLSearchParams({ pn: ST().payee || ST().name, tn: UPI_NOTE })}`;
 const period = m => m ? (m === 1 ? "one month" : `${m} months`) : "lifetime";
 export function viewCheckout(kind, id, ui) {
   const next = `checkout/${kind}/${id}`;
@@ -291,11 +294,11 @@ export function viewCheckout(kind, id, ui) {
         <button class="btn btn-primary btn-lg btn-block" data-action="pay-online" data-kind="${kind}" data-id="${esc(item.id)}">Pay ${inr(item.price)}</button>
         <p class="hint">Payments are processed by Razorpay. Card details are never shared with the academy.</p></section>` : ""}
       ${upi ? `<section class="step-card" aria-labelledby="pay-upi-h"><div class="step-head"><span class="step-num">${ic("qr")}</span><div><h2 id="pay-upi-h">${gw?.enabled ? "Or pay by UPI QR code" : "Pay by UPI"}</h2><p>Pay the academy directly, then enter the reference number from your UPI app. The academy confirms the payment and opens your classes.</p></div></div>
-        <div class="upi-box"><div class="qr-frame" role="img" aria-label="UPI QR code for ${inr(item.price)}">${qrSVG(upiLink(item.price, "SKCA " + name))}</div>
+        <div class="upi-box"><div class="qr-frame" role="img" aria-label="UPI QR code for ${inr(item.price)}">${qrSVG(upiLink(item.price))}</div>
           <div style="display:grid;gap:.55rem;min-width:0"><span class="muted">Amount to pay</span><span class="upi-amt num">${inr(item.price)}</span><span>to <b>${esc(ST().payee || ST().name)}</b></span>
             <div class="upi-id"><span class="mono">${esc(ST().upi)}</span><button type="button" class="copy-light" data-copy="${esc(ST().upi)}" data-label="UPI ID">${ic("copy")}Copy</button></div>
             <span class="apps">Works with PhonePe, Google Pay, Paytm, BHIM and bank apps.</span>
-            <a href="${esc(upiLink(item.price, "SKCA " + name))}" class="btn btn-ghost btn-sm" style="justify-self:start">Open a UPI app on this phone</a></div></div>
+            <a href="${esc(upiPayLink(item.price))}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm" style="justify-self:start">Pay ${inr(item.price)} with a UPI app</a></div></div>
         <form class="form" data-form="upi" data-kind="${kind}" data-id="${esc(item.id)}" novalidate>
           <div class="field"><label for="co-utr">UPI reference number (UTR)</label><input class="input mono" id="co-utr" name="utr" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="12 digits" required aria-describedby="utr-hint"><span class="hint" id="utr-hint">In your UPI app, open the payment. The 12-digit number is labelled UTR or UPI Ref No.</span></div>
           <div class="field"><label for="co-proof">Payment screenshot <span class="muted">(optional)</span></label><input class="input" id="co-proof" name="proof" type="file" accept="image/*"></div>
