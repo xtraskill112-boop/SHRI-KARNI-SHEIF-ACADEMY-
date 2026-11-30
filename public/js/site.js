@@ -267,9 +267,9 @@ export function viewCredits() {
 }
 
 /* ---------- checkout ---------- */
-const UPI_NOTE = "REGISTRATION";
+const UPI_NOTE = "REGISTATION"; // spelling as given by the academy
 // upi:// for the QR code (read by UPI apps); upi.pe for the button (opens the app on a phone, shows a QR on a computer)
-const upiLink = amount => { const e = encodeURIComponent; return `upi://pay?pa=${e(ST().upi)}&pn=${e(ST().payee || ST().name)}&am=${Number(amount).toFixed(2)}&cu=INR&tn=${e(UPI_NOTE)}`; };
+const upiLink = amount => `upi://pay?${new URLSearchParams({ pa: ST().upi, cu: "INR", pn: ST().payee || ST().name, am: Number(amount).toFixed(2), tn: UPI_NOTE })}`;
 const upiPayLink = amount => `https://upi.pe/${encodeURIComponent(ST().upi).replace("%40", "@")}/${Number(amount).toFixed(2)}?${new URLSearchParams({ pn: ST().payee || ST().name, tn: UPI_NOTE })}`;
 const period = m => m ? (m === 1 ? "one month" : `${m} months`) : "lifetime";
 export function viewCheckout(kind, id, ui) {
