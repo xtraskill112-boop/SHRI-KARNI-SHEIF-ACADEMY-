@@ -58,18 +58,19 @@ try {
   /* ---- student 1: online payment ---- */
   const s = await newPage();
   await s.goto(BASE + "/#/");
-  await s.waitForSelector(".course-card", { timeout: 15000 });
+  await s.waitForSelector(".course-item", { timeout: 15000 });
   await wait(800);
   await s.screenshot({ path: `${SHOTS}/home.png` });
-  check("Home shows courses", (await s.$$(".course-card")).length === 6);
+  check("Home shows courses", (await s.$$(".feature-course, .course-item")).length === 6);
   const ph = await newPage({ width: 390, height: 844 });
-  await ph.goto(BASE + "/#/"); await ph.waitForSelector(".course-card"); await wait(600);
+  await ph.goto(BASE + "/#/"); await ph.waitForSelector(".course-item"); await wait(600);
   await ph.screenshot({ path: `${SHOTS}/home-phone.png` });
   await s.evaluate(() => document.getElementById("courses").scrollIntoView({ behavior: "instant" })); await wait(300);
   await s.screenshot({ path: `${SHOTS}/home-courses.png` });
   await s.goto(BASE + "/#/course/rajasthani");
-  await s.waitForSelector(".ct-grid"); await wait(500);
+  await s.waitForSelector(".course-head"); await wait(500);
   await s.screenshot({ path: `${SHOTS}/course.png` });
+  check("Sample course is labelled as sample", !!(await s.$(".notice.wait")) && (await s.textContent(".notice.wait")).includes("sample"));
   check("Paid lesson is locked for visitors", (await s.$$(".lesson .lock")).length === 6);
   await s.goto(BASE + "/#/learn/rajasthani/l1");
   await s.waitForSelector("#notes-slot .recipe, .vplayer .no-video", { timeout: 15000 });
@@ -86,7 +87,7 @@ try {
   await s.screenshot({ path: `${SHOTS}/checkout.png` });
   await s.click('[data-action="pay-online"]');
   await s.waitForSelector(".success", { timeout: 30000 });
-  check("Online payment (mock Razorpay) succeeds", (await s.textContent(".success h1")).includes("You're in"));
+  check("Online payment (mock Razorpay) succeeds", (await s.textContent(".success h1")).includes("Payment received"));
   await s.goto(BASE + "/#/learn/rajasthani/l2");
   await s.waitForSelector(".vplayer iframe", { timeout: 15000 });
   await s.screenshot({ path: `${SHOTS}/learn.png` });

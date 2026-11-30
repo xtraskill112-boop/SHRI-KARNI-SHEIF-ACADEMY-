@@ -1,10 +1,10 @@
 {
   "name": "Shri Karni Chef Academy",
   "short_name": "Shri Karni",
-  "description": "Cooking classes in Hindi — video lessons, recipes and certificates.",
+  "description": "Recorded cooking classes in Hindi with a recipe card for every lesson.",
   "start_url": "/#/dashboard",
   "display": "standalone",
-  "background_color": "#0F2E20",
-  "theme_color": "#1E5A3A",
+  "background_color": "#FBFAF7",
+  "theme_color": "#1F3A5F",
   "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
 }

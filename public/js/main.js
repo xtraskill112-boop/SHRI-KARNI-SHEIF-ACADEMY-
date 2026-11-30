@@ -21,11 +21,12 @@ function parse() {
 function view({ parts, q }) {
   const [a, b, c] = parts;
   switch (a) {
-    case undefined: case "": return [site.viewHome(ui), S.settings.name + " · Cooking Classes in Hindi"];
+    case undefined: case "": return [site.viewHome(ui), `${S.settings.name} · ${S.settings.tagline}`];
     case "course": return [site.viewCourse(b), (S.courses.find(x => x.id === b)?.title || "Course") + " · " + S.settings.name];
     case "login": return [site.viewLogin(q.next), "Log in · " + S.settings.name];
     case "register": return [site.viewRegister(q.next), "Create account · " + S.settings.name];
     case "forgot": return [site.viewForgot(), "Reset password · " + S.settings.name];
+    case "credits": return [site.viewCredits(), "Photo credits · " + S.settings.name];
     case "checkout": return [site.viewCheckout(b, c, ui), "Checkout · " + S.settings.name];
     case "dashboard": return [stu.viewDashboard(), "My classes · " + S.settings.name];
     case "learn": return [stu.viewLearn(b, c), (S.courses.find(x => x.id === b)?.title || "Lesson") + " · " + S.settings.name];
@@ -80,6 +81,7 @@ function render() {
 }
 const rerender = () => render();
 onChange(render);
+document.addEventListener("skca:refresh", render);
 window.addEventListener("hashchange", render);
 
 document.addEventListener("click", e => {

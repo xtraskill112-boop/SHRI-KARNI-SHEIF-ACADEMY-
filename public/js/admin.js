@@ -1,12 +1,11 @@
 // Admin panel — everything the academy owner manages, without touching code.
-import { S, accessOf, courseProgress, adminLogin, logout, approvePayment, rejectPayment, grantManual, setAccess, revokeCourse, saveCourse, saveContent, adminContent, deleteCourse, deleteLessonContent, savePlan, deletePlan, saveSettings, saveReview, deleteReview, setEnquiry, deleteEnquiry, broadcast, deleteNote, setStaff, changePassword, uploadFile, saveImage, storageAvailable, loadStarter, friendly, gatewayStatus } from "./data.js";
-import { esc, inr, fdate, fshort, ftime, digits, prettyPhone, ic, avatar, cover, markHTML, PALETTE, courseColor, toast, confirmBox, showImage, shrinkImage, downloadCSV, confetti, uid as rid, DAY, addMonths, LIFETIME, hrs } from "./ui.js";
+import { S, accessOf, courseProgress, adminLogin, logout, approvePayment, rejectPayment, grantManual, setAccess, revokeCourse, saveCourse, saveContent, adminContent, deleteCourse, deleteLessonContent, removeSampleCourses, savePlan, deletePlan, saveSettings, saveReview, deleteReview, setEnquiry, deleteEnquiry, broadcast, deleteNote, setStaff, changePassword, uploadFile, saveImage, storageAvailable, loadStarter, friendly, gatewayStatus } from "./data.js";
+import { esc, inr, fdate, ftime, digits, prettyPhone, ic, avatar, cover, logoHTML, toast, confirmBox, showImage, downloadCSV, uid as rid, DAY } from "./ui.js";
 import { go } from "./site.js";
 import { COURSES as STARTER_COURSES, PLANS as STARTER_PLANS } from "./starter.js";
 
 export const actions = {}, forms = {};
 const TABS = [["dash", "Dashboard", "grid"], ["payments", "Payments", "rupee"], ["students", "Students", "users"], ["courses", "Courses", "book"], ["plans", "Fees & plans", "tag"], ["reports", "Reports", "note"], ["enquiries", "Enquiries", "chat"], ["notify", "Notifications", "bell"], ["website", "Website", "sliders"], ["staff", "Staff & login", "shield"]];
-const TILES = PALETTE;
 const ui = { payFilter: "pending", paySearch: "", stuFilter: "all", stuSearch: "", from: "", to: "", contents: {}, openLesson: null };
 const user = id => S.adm.users.find(u => u.id === id) || {};
 const isPaid = p => p.status === "approved" || p.status === "paid";
@@ -35,7 +34,7 @@ export function viewAdmin(tab = "dash", id = "") {
   const body = (views[tab] || dash)();
   return `<div class="admin">
     <aside class="admin-side">
-      <a class="brand" href="#/" aria-label="Open website">${markHTML(S.settings.logo)}<span><b>${esc(S.settings.name.replace(/\s*chef academy\s*$/i, ""))}</b><small>Admin panel</small></span></a>
+      <a class="brand" href="#/" aria-label="Open the website">${logoHTML(S.settings.logo)}<span class="brand-name"><b>${esc(S.settings.name.replace(/\s*chef academy\s*$/i, ""))}</b><small>Admin</small></span></a>
       <nav class="admin-nav" aria-label="Admin sections">${TABS.map(([k, label, i]) => `<a href="#/admin/${k}" class="anav" aria-current="${k === cur}">${ic(i)}${label}${counts[k] ? `<span class="count num">${counts[k]}</span>` : ""}</a>`).join("")}</nav>
       <div class="who">${avatar(S.user.displayName || "Admin")}<div><b>${esc(S.user.displayName || "Admin")}</b>${S.isOwner ? "Owner" : "Staff"} · <button class="linkish" data-action="admin-logout" style="color:inherit">Log out</button></div></div>
     </aside>
@@ -45,7 +44,7 @@ export function viewAdmin(tab = "dash", id = "") {
 const top = (title, sub, extra = "") => `<div class="admin-top"><div><h1>${title}</h1><p>${sub}</p></div><div class="top-acts">${extra}<a class="bell" href="#/admin/payments" aria-label="Payments waiting">${ic("bell")}${S.adm.payments.some(p => p.status === "pending") ? `<i>${S.adm.payments.filter(p => p.status === "pending").length}</i>` : ""}</a><a class="btn btn-ghost btn-sm" href="#/">${ic("eye")}View website</a></div></div>`;
 function loginView() {
   return `<main class="admin-login"><form class="auth-card" data-form="admin-login" novalidate>
-    <div class="brand">${markHTML(S.settings.logo)}<div><b style="font-family:var(--f-display);font-size:1.15rem">${esc(S.settings.name)}</b><div class="muted" style="font-size:.85rem;font-weight:700">Admin panel</div></div></div>
+    <div class="brand">${logoHTML(S.settings.logo)}<span class="brand-name"><b>${esc(S.settings.name)}</b><small>Staff login</small></span></div>
     <h1>Admin login</h1>
     ${S.user && !S.isAdmin ? `<p class="form-msg bad">You're logged in as a student (${esc(S.user.email)}). Log in with the admin username below.</p>` : ""}
     <div class="field"><label for="ad-user">Username</label><input class="input" id="ad-user" name="username" autocomplete="username" required></div>
@@ -77,12 +76,12 @@ function dash() {
   const newUsers = S.adm.users.filter(u => u.createdAt > now - 7 * DAY).length;
   const hr = new Date().getHours();
   return top(`${hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening"}, ${esc((S.user.displayName || "Chef").split(" ")[0])}`, new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })) + `
-    ${!S.courses.length ? `<div class="notice wait" style="margin:0 0 1rem"><p>${ic("star")}Your website has no courses yet. Load 6 ready-made sample courses and 2 plans (₹999 monthly, ₹5,999 for 6 months) to start, then edit them.</p><button class="btn btn-primary btn-sm" data-action="starter">Load starter content</button></div>` : ""}
+    ${!S.courses.length ? `<div class="notice wait" style="margin:0 0 1rem"><p>${ic("star")}Your website has no courses yet. Load 6 ready-made sample courses and 2 plans (₹999 monthly, ₹5,999 for 6 months) to start, then edit them.</p><button class="btn btn-primary btn-sm" data-action="starter">Load sample content</button></div>` : ""}
     ${"Notification" in window && Notification.permission === "default" ? `<div class="notice wait" style="margin:0 0 1rem"><p>${ic("bell")}Get a pop-up on this computer when a student submits a UPI payment.</p><button class="btn btn-ghost btn-sm" data-action="notif-perm">Turn on alerts</button></div>` : ""}
     <div class="kpis">
-      ${kpi("Students", "users", S.adm.users.length, `${newUsers} new this week`, "--kb:var(--rani-soft);--kc:var(--rani-ink)")}
-      ${kpi("Active members", "check", active.length, "can watch classes today", "--kb:var(--hara-soft);--kc:var(--hara)")}
-      ${kpi("To approve", "clock", pending.length, pending.length ? `UPI payments waiting · <a class="linkish" href="#/admin/payments">Review</a>` : "All payments checked", "--kb:var(--genda);--kc:var(--on-genda)", pending.length ? "alert" : "")}
+      ${kpi("Students", "users", S.adm.users.length, `${newUsers} new this week`, "")}
+      ${kpi("Active members", "check", active.length, "can watch classes today", "")}
+      ${kpi("To approve", "clock", pending.length, pending.length ? `UPI payments waiting · <a class="linkish" href="#/admin/payments">Review</a>` : "All payments checked", "", pending.length ? "alert" : "")}
       ${kpi("Fees this month", "rupee", inr(monthRev), new Date(now).toLocaleString("en-IN", { month: "long", year: "numeric" }), "--kb:var(--surface-2);--kc:var(--ink-soft)")}
     </div>
     <div class="grid-a">
@@ -94,7 +93,7 @@ function dash() {
       <div class="panel"><div class="panel-head"><h2>Plans ending soon</h2><span class="muted" style="font-size:.85rem;font-weight:600">Send a renewal reminder</span></div>
         <div class="list">${expiring.length ? expiring.slice(0, 8).map(u => `<div class="list-row"><div class="person">${avatar(u.name || "?")}<div style="min-width:0"><b>${esc(u.name)}</b><small>ends ${fdate(untilOf(u.id))} · ${Math.max(0, Math.ceil((untilOf(u.id) - now) / DAY))} days left</small></div></div>${u.phone ? `<a class="btn btn-sm wa" href="https://wa.me/91${digits(u.phone).slice(-10)}?text=${encodeURIComponent(`Namaste ${u.name.split(" ")[0]}, your ${S.settings.name} access ends on ${fdate(untilOf(u.id))}. Renew to keep learning: ${location.origin}`)}" target="_blank" rel="noopener">${ic("chat")}Remind</a>` : ""}</div>`).join("") : `<p class="empty">${ic("check")}No plans end in the next 10 days.</p>`}</div></div>
       <div class="panel"><div class="panel-head"><h2>Most watched courses</h2><span class="muted" style="font-size:.85rem;font-weight:600">Lessons completed</span></div>
-        <div class="hbars">${watched.length ? watched.map(w => `<div class="hbar" style="--tile:${esc(courseColor(w.c))}"><div><span>${esc(w.c.title)}</span><span class="num muted">${w.n}</span></div><div class="track2"><i style="width:${Math.round(w.n / wmax * 100)}%"></i></div></div>`).join("") : `<p class="empty">No courses yet.</p>`}</div></div>
+        <div class="hbars">${watched.length ? watched.map(w => `<div class="hbar" ><div><span>${esc(w.c.title)}</span><span class="num muted">${w.n}</span></div><div class="track2"><i style="width:${Math.round(w.n / wmax * 100)}%"></i></div></div>`).join("") : `<p class="empty">No courses yet.</p>`}</div></div>
     </div>`;
 }
 const kpi = (label, icon, value, sub, style, cls = "") => `<div class="kpi ${cls}" style="${style}"><div class="k-top"><span>${label}</span><span class="kb">${ic(icon)}</span></div><b>${value}</b><small>${sub}</small></div>`;
@@ -102,15 +101,21 @@ function barChart(months, h = 250) {
   const W = 620, H = h, L = 52, Rr = 8, T = 28, B = 32;
   const max = Math.max(1000, ...months.map(m => m.v)), topV = Math.ceil(max / 2000) * 2000;
   const ih = H - T - B, bw = (W - L - Rr) / months.length, y = val => T + ih - (val / topV) * ih;
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Fees collected per month"><defs><linearGradient id="gBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--leaf)"/><stop offset="1" style="stop-color:var(--kesar)"/></linearGradient></defs>
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Fees collected per month">
     ${[0, topV / 2, topV].map(val => `<line x1="${L}" x2="${W - Rr}" y1="${y(val)}" y2="${y(val)}" ${val ? 'stroke-dasharray="4 6"' : ""}/><text x="${L - 10}" y="${y(val) + 4}" text-anchor="end">₹${val >= 1000 ? Math.round(val / 100) / 10 + "k" : val}</text>`).join("")}
-    ${months.map((m, i) => { const x = L + i * bw + bw * .2, w = bw * .6, hh = Math.max(m.v ? 4 : 0, T + ih - y(m.v)); return `<g><rect class="bar ${i === months.length - 1 ? "now" : ""}" x="${x.toFixed(1)}" y="${(T + ih - hh).toFixed(1)}" width="${w.toFixed(1)}" height="${hh.toFixed(1)}" rx="${Math.min(10, w / 3).toFixed(1)}" fill="url(#gBar)"><title>${m.label}: ${inr(m.v)}</title></rect>${m.v && months.length <= 8 ? `<text class="val" x="${(x + w / 2).toFixed(1)}" y="${(T + ih - hh - 8).toFixed(1)}" text-anchor="middle">${inr(m.v)}</text>` : ""}<text x="${(x + w / 2).toFixed(1)}" y="${H - 8}" text-anchor="middle">${m.label}</text></g>`; }).join("")}
+    ${months.map((m, i) => { const x = L + i * bw + bw * .2, w = bw * .6, hh = Math.max(m.v ? 4 : 0, T + ih - y(m.v)); return `<g><rect class="bar ${i === months.length - 1 ? "now" : ""}" x="${x.toFixed(1)}" y="${(T + ih - hh).toFixed(1)}" width="${w.toFixed(1)}" height="${hh.toFixed(1)}" rx="${Math.min(10, w / 3).toFixed(1)}"><title>${m.label}: ${inr(m.v)}</title></rect>${m.v && months.length <= 8 ? `<text class="val" x="${(x + w / 2).toFixed(1)}" y="${(T + ih - hh - 8).toFixed(1)}" text-anchor="middle">${inr(m.v)}</text>` : ""}<text x="${(x + w / 2).toFixed(1)}" y="${H - 8}" text-anchor="middle">${m.label}</text></g>`; }).join("")}
   </svg>`;
 }
 actions.starter = async b => {
-  if (!(await confirmBox({ title: "Load starter content?", body: "Adds 6 sample courses with lessons and recipe cards, 2 plans and default website text. You can edit or delete all of it later.", ok: "Load it" }))) return;
+  if (!(await confirmBox({ title: "Load sample content?", body: "Adds 6 sample courses with lessons and recipe cards, 2 plans and default website text. You can edit or delete all of it later.", ok: "Load it" }))) return;
   b.classList.add("busy");
-  try { await loadStarter(STARTER_COURSES, STARTER_PLANS); toast("Starter content loaded."); confetti(80); } catch (e) { toast(friendly(e), "bad"); b.classList.remove("busy"); }
+  try { await loadStarter(STARTER_COURSES, STARTER_PLANS); toast("Sample content loaded. Replace it with your own courses when ready."); } catch (e) { toast(friendly(e), "bad"); b.classList.remove("busy"); }
+};
+actions["remove-samples"] = async b => {
+  const n = S.courses.filter(c => c.sample).length;
+  if (!(await confirmBox({ title: `Remove ${n} sample course(s)?`, body: "They and their lessons are deleted from the website. Courses you have already edited are kept.", ok: "Remove", danger: true }))) return;
+  b.classList.add("busy");
+  try { await removeSampleCourses(); toast("Sample courses removed."); } catch (e) { toast(friendly(e), "bad"); b.classList.remove("busy"); }
 };
 actions["notif-perm"] = async () => { try { await Notification.requestPermission(); } catch (e) {} go(location.hash); };
 
@@ -134,7 +139,7 @@ actions.zoom = b => showImage(b.dataset.src);
 actions.approve = async b => {
   const p = S.adm.payments.find(x => x.id === b.dataset.id); if (!p) return;
   b.classList.add("busy");
-  try { const acc = await approvePayment(p); confetti(); toast(`Approved. ${p.name || "Student"} has access${p.kind === "plan" ? ` till ${fdate(acc.allUntil)}` : ""}.`); }
+  try { const acc = await approvePayment(p); toast(`Approved. ${p.name || "Student"} has access${p.kind === "plan" ? ` till ${fdate(acc.allUntil)}` : ""}.`); }
   catch (e) { toast(friendly(e), "bad"); b.classList.remove("busy"); }
 };
 actions.reject = async b => {
@@ -189,7 +194,7 @@ function studentDetail(uidv) {
     <div style="display:grid;gap:1rem;align-content:start">
       <div class="panel"><div class="person">${avatar(u.name || "?")}<div><b style="font-size:1.15rem">${esc(u.name)}</b><span class="sub">Student since ${fdate(u.createdAt)}</span></div></div>
         <dl class="kv"><dt>Mobile</dt><dd>${esc(prettyPhone(u.phone)) || "—"}</dd><dt>Email</dt><dd>${esc(u.email)}</dd><dt>City</dt><dd>${esc(u.city || "—")}</dd><dt>Last lesson</dt><dd>${prog.last ? `${esc(S.courses.find(c => c.id === prog.last.cid)?.title || "")} · ${ftime(prog.last.at)}` : "—"}</dd></dl></div>
-      <div class="panel"><div class="panel-head"><h2>Learning progress</h2></div><div class="hbars">${S.courses.map(c => { const p = courseProgress(c, prog); return `<div class="hbar" style="--tile:${esc(courseColor(c))}"><div><span>${esc(c.title)}</span><span class="num muted">${p.n}/${p.total}</span></div><div class="track2"><i style="width:${p.pct}%"></i></div></div>`; }).join("")}</div></div>
+      <div class="panel"><div class="panel-head"><h2>Learning progress</h2></div><div class="hbars">${S.courses.map(c => { const p = courseProgress(c, prog); return `<div class="hbar"><div><span>${esc(c.title)}</span><span class="num muted">${p.n}/${p.total}</span></div><div class="track2"><i style="width:${p.pct}%"></i></div></div>`; }).join("")}</div></div>
     </div></div>`;
 }
 forms.grant = async f => {
@@ -207,8 +212,9 @@ actions.block = async b => { const raw = S.adm.access[b.dataset.uid] || {}; awai
 /* ---------- courses ---------- */
 function courses() {
   return top("Courses", `${S.courses.length} courses · ${S.courses.reduce((a, c) => a + c.lessons.length, 0)} lessons`, `<button class="btn btn-primary btn-sm" data-action="new-course">${ic("plus")}New course</button>`) + `
-    ${S.courses.length ? `<div class="admin-courses">${S.courses.map((c, i) => `<div class="ac-row"><div class="ac-head">${cover(c)}
-      <div style="min-width:0"><span class="hi">${esc(c.hi || "")}</span><h3>${esc(c.title)}</h3><span class="muted num" style="font-size:.88rem;font-weight:600">${c.lessons.length} lessons · ${c.isFree ? "Free course" : c.price > 0 ? `${inr(c.price)} alone · in all plans` : "In all plans"}${c.published ? "" : " · Hidden"}</span></div>
+    ${S.courses.some(c => c.sample) ? `<div class="notice wait" style="margin:0 0 1rem"><p>${ic("info")}${S.courses.filter(c => c.sample).length} sample course(s) are on the website and are labelled “Sample”. Edit and save a course to make it yours, or remove all sample courses at once.</p><button class="btn btn-ghost btn-sm" data-action="remove-samples">Remove sample courses</button></div>` : ""}
+    ${S.courses.length ? `<div class="admin-courses">${S.courses.map((c, i) => `<div class="ac-row"><div class="ac-head"><span class="photo">${cover(c)}</span>
+      <div style="min-width:0"><span class="hi">${esc(c.hi || "")}</span><h3>${esc(c.title)}${c.sample ? ` <span class="sample-tag">Sample</span>` : ""}</h3><span class="muted num" style="font-size:.88rem">${c.lessons.length} lessons · ${c.isFree ? "Free course" : c.price > 0 ? `${inr(c.price)} alone · in all plans` : "In all plans"}${c.published ? "" : " · Hidden"}</span></div>
       <div class="acts"><button class="btn btn-ghost btn-sm" data-action="move-course" data-id="${esc(c.id)}" data-dir="-1" ${i ? "" : "disabled"} aria-label="Move up">↑</button><button class="btn btn-ghost btn-sm" data-action="move-course" data-id="${esc(c.id)}" data-dir="1" ${i < S.courses.length - 1 ? "" : "disabled"} aria-label="Move down">↓</button><label class="toggle"><input type="checkbox" data-change="publish" data-id="${esc(c.id)}" ${c.published ? "checked" : ""}>${c.published ? "On website" : "Hidden"}</label><a class="btn btn-primary btn-sm" href="#/admin/course/${esc(c.id)}">Edit</a></div></div></div>`).join("")}</div>`
       : `<div class="empty-state">${ic("book")}<b>No courses yet</b><p>Create your first course, or load the starter content from the dashboard.</p><button class="btn btn-primary" data-action="new-course">${ic("plus")}New course</button></div>`}`;
 }
@@ -216,7 +222,7 @@ actions["new-course"] = async () => {
   const r = await confirmBox({ title: "New course", ok: "Create", html: `<div class="field"><label for="nc-t">Course name</label><input class="input" id="nc-t" name="title" placeholder="e.g. South Indian Breakfast" maxlength="80"></div><div class="field"><label for="nc-h">Name in Hindi <span class="muted">(optional)</span></label><input class="input" id="nc-h" name="hi" placeholder="e.g. दक्षिण भारतीय नाश्ता" maxlength="80"></div>` });
   if (!r || !r.title?.trim()) return;
   const id = r.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) + "-" + rid().slice(0, 4);
-  await saveCourse({ id, title: r.title.trim(), hi: (r.hi || "").trim(), level: "Beginner", blurb: "", about: "", tile: TILES[S.courses.length % TILES.length], cover: "", price: 0, accessMonths: 0, isFree: false, published: false, order: S.courses.length, lessons: [] });
+  await saveCourse({ id, title: r.title.trim(), hi: (r.hi || "").trim(), level: "Beginner", blurb: "", about: "", cover: "", price: 0, accessMonths: 0, isFree: false, published: false, order: S.courses.length, lessons: [] });
   toast("Course created. Add lessons, then switch it on.");
   go(`#/admin/course/${id}`);
 };
@@ -253,9 +259,8 @@ function courseEditor(cid) {
         <div class="field"><label for="ce-blurb">One-line description</label><input class="input" id="ce-blurb" name="blurb" value="${esc(c.blurb || "")}" maxlength="200"></div>
         <div class="field"><label for="ce-about">Full description <span class="muted">(optional)</span></label><textarea class="textarea" id="ce-about" name="about" maxlength="3000">${esc(c.about || "")}</textarea></div>
         <div class="form-row"><div class="field"><label for="ce-level">Level</label><select class="select" id="ce-level" name="level">${["Beginner", "Intermediate", "Advanced", "All levels"].map(x => `<option ${c.level === x ? "selected" : ""}>${x}</option>`).join("")}</select></div>
-          <div class="field"><label>Preview</label>${cover(c, "", "")}</div></div>
-        <div class="field"><label>Cover colour</label><div class="swatches" role="radiogroup" aria-label="Cover colour">${TILES.map(t => `<label><input type="radio" name="tile" value="${t}" ${courseColor(c) === t ? "checked" : ""} aria-label="Colour ${t}"><span style="background:${t}"></span></label>`).join("")}</div></div>
-        <div class="field"><label>Cover photo <span class="muted">(optional, replaces the drawing)</span></label><div class="upload">${c.cover ? `<img class="thumb-prev" src="${esc(c.cover)}" alt="">` : ""}<input type="file" accept="image/*" data-upload="cover" data-cid="${esc(c.id)}" aria-label="Upload cover photo">${c.cover ? `<button type="button" class="btn btn-ghost btn-xs" data-action="clear-cover" data-cid="${esc(c.id)}">Remove</button>` : ""}<span class="bar-prog" hidden><i></i></span></div></div>
+          <div class="field"><span class="label">Cover</span><span class="photo" style="aspect-ratio:4/3;max-width:200px">${cover(c)}</span></div></div>
+        <div class="field"><label>Cover photo <span class="muted">(landscape photos work best)</span></label><div class="upload">${c.cover ? `<img class="thumb-prev" src="${esc(c.cover)}" alt="">` : ""}<input type="file" accept="image/*" data-upload="cover" data-cid="${esc(c.id)}" aria-label="Upload cover photo">${c.cover ? `<button type="button" class="btn btn-ghost btn-xs" data-action="clear-cover" data-cid="${esc(c.id)}">Remove</button>` : ""}<span class="bar-prog" hidden><i></i></span></div></div>
         <div style="border-top:1px dashed var(--line);padding-top:1rem;display:grid;gap:1rem"><b>Price</b>
           <label class="check"><input type="checkbox" name="isFree" ${c.isFree ? "checked" : ""}> Free course (every lesson open to everyone)</label>
           <div class="form-row"><div class="field"><label for="ce-price">Sell alone for (₹)</label><input class="input num" id="ce-price" name="price" inputmode="numeric" value="${c.price || ""}" placeholder="0 = only in plans"></div>
@@ -269,7 +274,7 @@ function courseEditor(cid) {
 }
 function lessonEditor(c, l, i, ct) {
   const open = ui.openLesson === `${c.id}/${l.id}`;
-  return `<details class="lesson-ed" ${open ? "open" : ""} data-toggle-lesson="${esc(c.id)}/${esc(l.id)}"><summary><span class="idx num" style="width:2.2rem;height:2.2rem;border-radius:10px;display:grid;place-items:center;background:var(--surface-2);font-weight:800">${i + 1}</span><span style="min-width:0"><b style="display:block">${esc(l.t)}</b><span class="muted num" style="font-size:.84rem">${l.dur || 0} min${l.free ? " · free demo" : ""} · ${ct.video ? "video added" : "no video yet"}${(ct.ing || []).length ? " · recipe" : ""}</span></span><span class="acts"><button type="button" class="btn btn-ghost btn-xs" data-action="move-lesson" data-cid="${esc(c.id)}" data-lid="${esc(l.id)}" data-dir="-1" ${i ? "" : "disabled"} aria-label="Move up">↑</button><button type="button" class="btn btn-ghost btn-xs" data-action="move-lesson" data-cid="${esc(c.id)}" data-lid="${esc(l.id)}" data-dir="1" ${i < c.lessons.length - 1 ? "" : "disabled"} aria-label="Move down">↓</button></span></summary>
+  return `<details class="lesson-ed" ${open ? "open" : ""} data-toggle-lesson="${esc(c.id)}/${esc(l.id)}"><summary><span class="idx num">${i + 1}</span><span style="min-width:0"><b style="display:block">${esc(l.t)}</b><span class="muted num" style="font-size:.84rem">${l.dur || 0} min${l.free ? " · free demo" : ""} · ${ct.video ? "video added" : "no video yet"}${(ct.ing || []).length ? " · recipe" : ""}</span></span><span class="acts"><button type="button" class="btn btn-ghost btn-xs" data-action="move-lesson" data-cid="${esc(c.id)}" data-lid="${esc(l.id)}" data-dir="-1" ${i ? "" : "disabled"} aria-label="Move up">↑</button><button type="button" class="btn btn-ghost btn-xs" data-action="move-lesson" data-cid="${esc(c.id)}" data-lid="${esc(l.id)}" data-dir="1" ${i < c.lessons.length - 1 ? "" : "disabled"} aria-label="Move down">↓</button></span></summary>
     <form class="lbody form" data-form="lesson" data-cid="${esc(c.id)}" data-lid="${esc(l.id)}" novalidate>
       <div class="form-row"><div class="field"><label for="le-t-${l.id}">Title</label><input class="input" id="le-t-${l.id}" name="t" value="${esc(l.t)}" maxlength="120"></div><div class="field"><label for="le-d-${l.id}">Length (minutes)</label><input class="input num" id="le-d-${l.id}" name="dur" inputmode="numeric" value="${l.dur || ""}"></div></div>
       <label class="check"><input type="checkbox" name="free" ${l.free ? "checked" : ""}> Free demo lesson (anyone can watch)</label>
@@ -289,7 +294,7 @@ forms.course = async f => {
   if (!v(f, "title")) return setErr(f, "Give the course a name.");
   const price = Number(digits(v(f, "price"))) || 0;
   try {
-    await saveCourse({ ...c, title: v(f, "title"), hi: v(f, "hi"), blurb: v(f, "blurb"), about: v(f, "about"), level: v(f, "level"), tile: f.querySelector("[name=tile]:checked")?.value || c.tile, isFree: f.elements.isFree.checked, price, accessMonths: Number(digits(v(f, "accessMonths"))) || 0, published: f.elements.published.checked });
+    await saveCourse({ ...c, title: v(f, "title"), hi: v(f, "hi"), blurb: v(f, "blurb"), about: v(f, "about"), level: v(f, "level"), sample: false, isFree: f.elements.isFree.checked, price, accessMonths: Number(digits(v(f, "accessMonths"))) || 0, published: f.elements.published.checked });
     setErr(f, ""); toast("Course saved.");
   } catch (e) { setErr(f, friendly(e)); }
 };
@@ -380,7 +385,7 @@ function plans() {
   const mo = S.plans.find(p => p.months === 1);
   return top("Fees & plans", "Every plan opens all courses for its period. Prices show on the website and checkout.", `<button class="btn btn-primary btn-sm" data-action="new-plan">${ic("plus")}New plan</button>`) + `
     <div class="plan-edit">${S.plans.map(p => { const flag = mo && p.months > 1 && p.price >= mo.price * p.months; return `<form class="panel form" data-form="plan" data-id="${esc(p.id)}" novalidate>
-      <div class="pe-head" style="${p.tag ? "--peb:var(--genda);--pec:var(--on-genda)" : "--peb:var(--rani-soft);--pec:var(--rani-ink)"}"><div><span style="font-weight:800;font-size:.76rem;letter-spacing:.12em;text-transform:uppercase">${esc(p.name)}</span><b class="num">${inr(p.price)}</b></div><label class="toggle"><input type="checkbox" name="active" ${p.active !== false ? "checked" : ""}>On sale</label></div>
+      <div class="pe-head"><div><span style=";font-size:.76rem;letter-spacing:.12em;text-transform:uppercase">${esc(p.name)}</span><b class="num">${inr(p.price)}</b></div><label class="toggle"><input type="checkbox" name="active" ${p.active !== false ? "checked" : ""}>On sale</label></div>
       <div class="form-row"><div class="field"><label>Plan name</label><input class="input" name="name" value="${esc(p.name)}" maxlength="40"></div><div class="field"><label>Name in Hindi</label><input class="input" name="hi" value="${esc(p.hi || "")}" maxlength="40"></div></div>
       <div class="form-row"><div class="field"><label>Fee (₹)</label><input class="input num" name="price" inputmode="numeric" value="${p.price}"></div><div class="field"><label>Access (months)</label><input class="input num" name="months" inputmode="numeric" value="${p.months}"></div></div>
       <p class="per-month">Works out to <b class="num">${inr(Math.round(p.price / Math.max(1, p.months)))}</b> per month</p>
@@ -418,13 +423,13 @@ function reports() {
     <form class="toolbar" data-form="range" novalidate><div class="range"><label for="rp-from" class="muted" style="font-weight:700">From</label><input class="input" type="date" id="rp-from" name="from" value="${from}"><label for="rp-to" class="muted" style="font-weight:700">to</label><input class="input" type="date" id="rp-to" name="to" value="${to}"><button class="btn btn-ghost btn-sm" type="submit">Show</button></div>
       <div style="display:flex;gap:.5rem;flex-wrap:wrap"><button type="button" class="btn btn-ghost btn-sm" data-action="export-payments" data-from="${t0}" data-to="${t1}">${ic("note")}Payments CSV</button><button type="button" class="btn btn-ghost btn-sm" data-action="export-students">${ic("note")}Students CSV</button></div></form>
     <div class="kpis">
-      ${kpi("Fees collected", "rupee", inr(total), `${fdate(t0)} – ${fdate(t1)}`, "--kb:var(--rani-soft);--kc:var(--rani-ink)")}
-      ${kpi("Successful payments", "check", inRange.length, inRange.length ? `average ${inr(Math.round(total / inRange.length))}` : "none in this period", "--kb:var(--hara-soft);--kc:var(--hara)")}
-      ${kpi("New students", "users", newStu, "signed up in this period", "--kb:var(--genda-soft);--kc:var(--genda-ink)")}
+      ${kpi("Fees collected", "rupee", inr(total), `${fdate(t0)} – ${fdate(t1)}`, "")}
+      ${kpi("Successful payments", "check", inRange.length, inRange.length ? `average ${inr(Math.round(total / inRange.length))}` : "none in this period", "")}
+      ${kpi("New students", "users", newStu, "signed up in this period", "")}
       ${kpi("Active members now", "star", S.adm.users.filter(u => stuStatus(u.id).key === "active").length, "can watch today", "--kb:var(--surface-2);--kc:var(--ink-soft)")}
     </div>
     <div class="grid-a"><div class="panel chart"><div class="panel-head"><h2>Fees by month</h2><span class="chip">Last 12 months</span></div>${barChart(months, 260)}</div>
-      <div class="panel"><div class="panel-head"><h2>By payment method</h2></div><div class="hbars">${Object.entries(byMethod).map(([m, val]) => `<div class="hbar" style="--tile:var(--rani)"><div><span>${esc(m)}</span><span class="num muted">${inr(val)}</span></div><div class="track2"><i style="width:${Math.round(val / (total || 1) * 100)}%"></i></div></div>`).join("") || `<p class="empty">No payments in this period.</p>`}</div></div></div>
+      <div class="panel"><div class="panel-head"><h2>By payment method</h2></div><div class="hbars">${Object.entries(byMethod).map(([m, val]) => `<div class="hbar" ><div><span>${esc(m)}</span><span class="num muted">${inr(val)}</span></div><div class="track2"><i style="width:${Math.round(val / (total || 1) * 100)}%"></i></div></div>`).join("") || `<p class="empty">No payments in this period.</p>`}</div></div></div>
     <div class="panel" style="margin-top:1rem"><div class="panel-head"><h2>Sales by plan / course</h2></div>${Object.keys(byItem).length ? `<div class="table-wrap"><table><thead><tr><th>Plan or course</th><th class="r">Sold</th><th class="r">Amount</th></tr></thead><tbody>${Object.entries(byItem).sort((a, b) => b[1].v - a[1].v).map(([k, x]) => `<tr><td><b>${esc(k)}</b></td><td class="r num">${x.n}</td><td class="r num"><b>${inr(x.v)}</b></td></tr>`).join("")}</tbody></table></div>` : `<p class="empty">No sales in this period.</p>`}</div>`;
 }
 forms.range = f => { ui.from = v(f, "from"); ui.to = v(f, "to"); go(location.hash); };
@@ -447,7 +452,7 @@ actions["eq-del"] = async b => { if (await confirmBox({ title: "Delete this enqu
 /* ---------- notifications ---------- */
 function notify() {
   return top("Notifications", "Send news to all students or to one student. They see it in their account.") + `
-    <div class="ed-grid"><form class="panel form" data-form="broadcast" novalidate><h2 style="font-size:1.15rem;font-weight:800">New message</h2>
+    <div class="ed-grid"><form class="panel form" data-form="broadcast" novalidate><h2 style="font-size:1.2rem">New message</h2>
       <div class="field"><label for="bc-to">Send to</label><select class="select" id="bc-to" name="to"><option value="all">All students</option>${S.adm.users.map(u => `<option value="${esc(u.id)}">${esc(u.name)} · ${esc(prettyPhone(u.phone) || u.email)}</option>`).join("")}</select></div>
       <div class="field"><label for="bc-title">Title</label><input class="input" id="bc-title" name="title" maxlength="80" placeholder="e.g. New course: Ghevar special"></div>
       <div class="field"><label for="bc-body">Message</label><textarea class="textarea" id="bc-body" name="body" maxlength="500" placeholder="A new festival sweets course is live. Watch it now!"></textarea></div>
@@ -469,8 +474,10 @@ function website() {
       <form class="panel form set-sec" data-form="site" novalidate><h2>${ic("hat")}Academy & home page</h2>
         <div class="form-row">${f("name", "Academy name", s.name, 'maxlength="60"')}${f("hi", "Name in Hindi", s.hi, 'maxlength="60"')}</div>
         <div class="form-row">${f("tagline", "Tagline", s.tagline, 'maxlength="40"')}${f("announcement", "Announcement bar <span class='muted'>(optional)</span>", s.announcement, 'maxlength="140" placeholder="e.g. Diwali offer: 6 months at ₹4,999"')}</div>
-        <div class="form-row">${f("heroTitle1", "Headline, line 1", s.heroTitle1, 'maxlength="40"')}${f("heroTitle2", "Headline, line 2", s.heroTitle2, 'maxlength="40"')}</div>
-        <div class="field"><label for="ws-heroText">Intro text</label><textarea class="textarea" id="ws-heroText" name="heroText" maxlength="300">${esc(s.heroText)}</textarea></div>
+        ${f("headline", "Main headline", s.headline, 'maxlength="90"')}
+        ${f("hiLine", "Hindi line under the headline", s.hiLine, 'maxlength="60"')}
+        <div class="field"><label for="ws-heroText">Introduction</label><textarea class="textarea" id="ws-heroText" name="heroText" maxlength="300">${esc(s.heroText)}</textarea></div>
+        <div class="field"><label for="ws-about">About the academy</label><textarea class="textarea" id="ws-about" name="about" maxlength="1500">${esc(s.about)}</textarea><span class="hint">Shown in the About section of the home page.</span></div>
         <div class="field"><label>Logo <span class="muted">(square image)</span></label><div class="upload">${s.logo ? `<img class="thumb-prev" style="width:56px;aspect-ratio:1" src="${esc(s.logo)}" alt="">` : ""}<input type="file" accept="image/*" data-upload="logo" aria-label="Upload logo"><span class="bar-prog" hidden><i></i></span></div></div>
         <label class="check"><input type="checkbox" name="certificates" ${s.certificates !== false ? "checked" : ""}> Give certificates when a student finishes a course</label>
         <p class="form-msg bad" data-err hidden></p><div><button class="btn btn-primary" type="submit">${ic("check")}Save</button></div></form>
@@ -487,7 +494,7 @@ function website() {
     </div>
     <div style="display:grid;gap:1rem;align-content:start">
       <form class="panel form set-sec" data-form="pay" novalidate><h2>${ic("qr")}Payments</h2>
-        <div class="notice ${S.gateway?.enabled ? "" : "wait"}" style="margin:0;${S.gateway?.enabled ? "background:var(--hara-soft);color:var(--hara)" : ""}"><p>${ic(S.gateway?.enabled ? "check" : "info")}${S.gateway === null ? "Checking online payments…" : S.gateway.enabled ? "Online payments (Razorpay) are ON. Access opens automatically after payment." : "Online payments (Razorpay) are OFF — they need the Firebase Blaze plan and Razorpay keys. Students pay by UPI QR and you approve them in Payments, so fill in the UPI ID below."}</p></div>
+        <div class="notice ${S.gateway?.enabled ? "good" : "wait"}" style="margin:0"><p>${ic(S.gateway?.enabled ? "check" : "info")}${S.gateway === null ? "Checking online payments…" : S.gateway.enabled ? "Online payments (Razorpay) are ON. Access opens automatically after payment." : "Online payments (Razorpay) are OFF — they need the Firebase Blaze plan and Razorpay keys. Students pay by UPI QR and you approve them in Payments, so fill in the UPI ID below."}</p></div>
         <div class="form-row">${f("upi", "UPI ID for direct payments", s.upi, 'placeholder="yourname@okaxis"')}${f("payee", "Name on the UPI account", s.payee)}</div>
         <span class="hint">With a UPI ID, students can also scan a QR and pay you directly. You approve those in Payments. Leave empty to hide this option.</span>
         <p class="form-msg bad" data-err hidden></p><div><button class="btn btn-primary" type="submit">${ic("check")}Save</button></div></form>
@@ -511,7 +518,7 @@ function website() {
     </div></div>`;
 }
 const saved = async (f, patch) => { try { await saveSettings(patch); setErr(f, ""); toast("Saved. The website is updated."); } catch (e) { setErr(f, friendly(e)); } };
-forms.site = f => { if (!v(f, "name")) return setErr(f, "The academy needs a name."); return saved(f, { name: v(f, "name"), hi: v(f, "hi"), tagline: v(f, "tagline"), announcement: v(f, "announcement"), heroTitle1: v(f, "heroTitle1"), heroTitle2: v(f, "heroTitle2"), heroText: v(f, "heroText"), certificates: f.elements.certificates.checked }); };
+forms.site = f => { if (!v(f, "name")) return setErr(f, "The academy needs a name."); return saved(f, { name: v(f, "name"), hi: v(f, "hi"), tagline: v(f, "tagline"), announcement: v(f, "announcement"), headline: v(f, "headline"), hiLine: v(f, "hiLine"), heroText: v(f, "heroText"), about: v(f, "about"), certificates: f.elements.certificates.checked }); };
 forms.contact = f => { if (digits(v(f, "phone")).length < 10) return setErr(f, "Enter the academy's phone number."); return saved(f, { phone: v(f, "phone"), whatsapp: digits(v(f, "whatsapp")), email: v(f, "email"), timings: v(f, "timings"), address: v(f, "address"), mapLink: v(f, "mapLink"), socials: { instagram: v(f, "instagram"), youtube: v(f, "youtube"), facebook: v(f, "facebook") } }); };
 forms.faqs = f => saved(f, { faqs: v(f, "faqs").split(/\n\s*\n/).map(b => b.trim()).filter(Boolean).map(b => { const [q, ...a] = b.split("\n"); return { q: q.trim(), a: a.join(" ").trim() }; }).filter(x => x.q && x.a) });
 forms.pay = f => { const upi = v(f, "upi"); if (upi && !/^[\w.-]{2,}@[\w.-]{2,}$/.test(upi)) return setErr(f, "That UPI ID doesn't look right (it looks like name@bank)."); return saved(f, { upi, payee: v(f, "payee") }); };
@@ -530,7 +537,7 @@ function staff() {
       <div class="list">${S.adm.staff.map(s => `<div class="list-row"><div class="person">${avatar(s.name || s.email)}<div><b>${esc(s.name || s.email)}</b><small>${esc(s.email)}${s.owner ? " · Owner" : ""}</small></div></div>${S.isOwner && !s.owner ? `<button class="btn btn-bad btn-sm" data-action="staff-del" data-email="${esc(s.email)}">Remove</button>` : ""}</div>`).join("") || `<p class="empty">Only you.</p>`}</div>
       ${S.isOwner ? `<form class="form" data-form="staff" style="border-top:1px dashed var(--line);padding-top:1rem" novalidate><b>Add a staff admin</b><span class="hint" style="margin-top:-.6rem">They first create a normal student account on the website, then you add their email here. They log in at #/admin with that email and password.</span>
         <div class="field"><label for="sf-email">Their login email</label><input class="input" id="sf-email" name="email" type="email"></div><p class="form-msg bad" data-err hidden></p><div><button class="btn btn-ok btn-sm" type="submit">${ic("plus")}Make admin</button></div></form>` : ""}</div>
-    <form class="panel form" data-form="admin-pass" novalidate><h2 style="font-size:1.15rem;font-weight:800">Change your password</h2>
+    <form class="panel form" data-form="admin-pass" novalidate><h2 style="font-size:1.2rem">Change your password</h2>
       <div class="field"><label for="ap-cur">Current password</label><input class="input" id="ap-cur" name="current" type="password" autocomplete="current-password"></div>
       <div class="field"><label for="ap-new">New password</label><input class="input" id="ap-new" name="next" type="password" autocomplete="new-password"></div>
       <div class="field"><label for="ap-new2">New password again</label><input class="input" id="ap-new2" name="next2" type="password" autocomplete="new-password"></div>

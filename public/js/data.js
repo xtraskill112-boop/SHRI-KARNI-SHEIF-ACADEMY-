@@ -6,19 +6,22 @@ const { doc, collection, query, where, orderBy, limit, onSnapshot, getDoc, setDo
 
 export const ADMIN_DOMAIN = "admin.shrikarniacademy.in";
 export const DEFAULT_SETTINGS = {
-  name: "Shri Karni Chef Academy", hi: "श्री करणी शेफ एकेडमी", tagline: "Cooking Classes",
-  heroTitle1: "होटल जैसा स्वाद,", heroTitle2: "अपनी रसोई में।",
-  heroText: "Step-by-step cooking classes in Hindi. Learn Rajasthani food, paneer gravies, street food, baking and mithai at your own pace, in your own kitchen.",
-  phone: "08949655094", whatsapp: "918949655094", email: "", address: "", mapLink: "", timings: "Mon–Sat, 10:00 AM – 6:00 PM",
+  name: "Shri Karni Chef Academy", hi: "श्री करणी शेफ एकेडमी", tagline: "Cooking classes in Hindi",
+  headline: "Learn to cook Rajasthani and Indian favourites, step by step.",
+  hiLine: "होटल जैसा स्वाद, अपनी रसोई में।",
+  heroText: "Recorded cooking classes in Hindi, with a recipe card for every lesson. Start with a free demo class, then join a plan to open every course.",
+  about: "Shri Karni Chef Academy teaches practical Indian cooking in Hindi, from everyday Rajasthani dishes to restaurant-style gravies, street food, baking and sweets. Every class is recorded, so you can learn at your own pace and cook along in your own kitchen.",
+  phone: "08949655094", whatsapp: "918949655094", email: "", address: "", mapLink: "", timings: "Mon to Sat, 10 am to 6 pm",
   upi: "", payee: "SHRI KARNI CHEF ACADEMY", announcement: "",
   chef: { name: "", title: "", years: "", bio: "", photo: "" },
   gallery: [],
   faqs: [
-    { q: "Which language are the classes in?", a: "All classes are in Hindi, with ingredient names in Hindi and English." },
-    { q: "How many times can I watch a lesson?", a: "As many times as you like while your access is active." },
-    { q: "How do I pay?", a: "Online by UPI, card or netbanking, or by scanning the academy's UPI QR code. Access opens as soon as the payment is confirmed." },
-    { q: "I'm a complete beginner. Can I join?", a: "Yes. Every course starts with basics like masalas, measurements and base gravies before the dishes." },
-    { q: "Do I get a certificate?", a: "Yes. Finish every lesson of a course and download your certificate from your dashboard." }
+    { q: "Which language are the classes in?", a: "All classes are taught in Hindi. Ingredient names are given in Hindi and English on the recipe cards." },
+    { q: "Can I try a class before paying?", a: "Yes. Each course has at least one free demo lesson that anyone can watch without an account." },
+    { q: "How many times can I watch a lesson?", a: "As many times as you like while your plan is active." },
+    { q: "How do I pay?", a: "Scan the academy's UPI QR code at checkout and enter the UPI reference number, or pay online where that option is shown. Your classes open as soon as the payment is confirmed." },
+    { q: "I am a complete beginner. Is that all right?", a: "Yes. Every course starts with the basics, such as spice blends, measurements and base gravies, before moving on to full dishes." },
+    { q: "Do I get a certificate?", a: "Yes. When you finish every lesson of a course, you can download a certificate from your dashboard." }
   ],
   socials: { instagram: "", youtube: "", facebook: "" },
   certificates: true
@@ -312,12 +315,16 @@ export async function loadStarter(COURSES, PLANS) {
   PLANS.forEach((p, i) => { const { id, ...d } = p; b.set(doc(db, "plans", id), { ...d, order: i, active: true }); });
   COURSES.forEach((c, i) => {
     const lessons = c.lessons.map(([t, dur, free], j) => ({ id: `l${j + 1}`, t, dur, free: !!free }));
-    b.set(doc(db, "courses", c.id), { title: c.title, hi: c.hi, level: c.level, blurb: c.blurb, about: c.about || "", tile: c.tile, art: c.art, cover: "", price: c.price || 0, accessMonths: 0, isFree: false, published: true, order: i, lessons, createdAt: Date.now() });
+    b.set(doc(db, "courses", c.id), { title: c.title, hi: c.hi, level: c.level, blurb: c.blurb, about: c.about || "", cover: c.cover || "", price: 0, accessMonths: 0, isFree: false, published: true, sample: true, order: i, lessons, createdAt: Date.now() });
     lessons.forEach((l, j) => {
       const r = c.recipeAt === j ? c.recipe : null;
       b.set(doc(db, "lessonContent", contentId(c.id, l.id)), { courseId: c.id, lessonId: l.id, free: l.free, video: "", notes: "", ...(r ? { dish: r.dish, serves: r.serves, ing: r.ing.map(([q, n]) => ({ q, n })), steps: r.steps } : {}) });
     });
   });
   await b.commit();
+}
+/** Deletes every course still marked as sample content, with its lessons. */
+export async function removeSampleCourses() {
+  for (const c of S.courses.filter(x => x.sample)) await deleteCourse(c);
 }
 export async function anyCourses() { const s = await getDocs(query(collection(db, "courses"), limit(1))); return !s.empty; }
