@@ -1,0 +1,28 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isAdmin() { return request.auth != null && request.auth.token.admin == true; }
+
+    // Website images: logo, chef photo, gallery, course covers
+    match /public/{path=**} {
+      allow read: if true;
+      allow write: if isAdmin() && request.resource.size < 10 * 1024 * 1024 && request.resource.contentType.matches('image/.*');
+      allow delete: if isAdmin();
+    }
+    // Lesson videos uploaded from the admin panel. Students play them through the link stored
+    // in the protected lessonContent document.
+    match /videos/{path=**} {
+      allow read: if isAdmin();
+      allow write: if isAdmin() && request.resource.size < 2 * 1024 * 1024 * 1024 && request.resource.contentType.matches('video/.*');
+      allow delete: if isAdmin();
+    }
+    // Payment screenshots uploaded by students with a UPI payment
+    match /proofs/{uid}/{file} {
+      allow read: if isAdmin() || (request.auth != null && request.auth.uid == uid);
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.size < 5 * 1024 * 1024 && request.resource.contentType.matches('image/.*');
+      allow delete: if isAdmin();
+    }
+  }
+}

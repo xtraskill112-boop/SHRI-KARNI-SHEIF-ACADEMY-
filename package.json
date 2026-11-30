@@ -1,0 +1,16 @@
+{
+  "name": "shri-karni-chef-academy",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Shri Karni Chef Academy — online cooking classes (LMS) on Firebase",
+  "scripts": {
+    "emulators": "firebase emulators:start --project demo-skca",
+    "test": "firebase emulators:exec --project demo-skca \"node tests/e2e.mjs\"",
+    "deploy": "firebase deploy",
+    "create-admin": "node scripts/create-admin.mjs"
+  },
+  "devDependencies": {
+    "firebase-tools": "15.34.2"
+  }
+}

@@ -1,0 +1,46 @@
+// Starter content, loaded once from the admin dashboard on a brand-new website. The academy edits or replaces it.
+export const COURSES = [
+  { id: "rajasthani", art: "rajasthani", tile: "#F2A900", title: "Rajasthani Rasoi", hi: "राजस्थानी रसोई", level: "Beginner",
+    blurb: "Dal baati churma, gatte ki sabzi, ker sangri and bajre ki roti, cooked the Marwari way.",
+    lessons: [["Rajasthani masala basics", 12, true], ["Dal Baati Churma", 28], ["Gatte ki Sabzi", 22], ["Ker Sangri", 18], ["Bajre ki Roti & Lahsun Chutney", 16], ["Mirchi Vada", 20], ["Moong Dal Halwa", 24]],
+    recipeAt: 1,
+    recipe: { dish: "Baati", serves: "Makes 8 baati", ing: [["250 g", "Gehun ka atta (wheat flour)"], ["2 tbsp", "Suji (semolina)"], ["4 tbsp", "Ghee for the dough"], ["½ tsp", "Ajwain"], ["1 tsp", "Salt"], ["½ cup", "Water, as needed"], ["½ cup", "Ghee for dipping"]],
+      steps: ["Mix atta, suji, ajwain and salt. Rub in the ghee until the flour holds when pressed.", "Knead a stiff dough with water and rest it for 15 minutes.", "Make 8 balls and press a thumb dent in each.", "Bake at 200°C for 25–30 minutes, turning once, until golden and cracked.", "Press each baati lightly and dip in hot ghee. Serve with dal and churma."] } },
+  { id: "paneer", art: "paneer", tile: "#E4572E", title: "Paneer & Gravies", hi: "पनीर और ग्रेवी", level: "Beginner",
+    blurb: "The three base gravies, then shahi paneer, kadhai paneer, dal makhani and naan on a tawa.",
+    lessons: [["Three base gravies: white, red, yellow", 18, true], ["Shahi Paneer", 24], ["Kadhai Paneer", 20], ["Dal Makhani", 26], ["Malai Kofta", 30], ["Butter Naan on tawa", 15], ["Jeera Rice", 10]],
+    recipeAt: 1,
+    recipe: { dish: "Shahi Paneer", serves: "Serves 4", ing: [["250 g", "Paneer, cubed"], ["2", "Onions, roughly chopped"], ["2", "Tomatoes"], ["15", "Cashews, soaked"], ["¼ cup", "Fresh cream"], ["1 tsp", "Ginger-garlic paste"], ["1 tsp", "Garam masala"], ["2 tbsp", "Butter or ghee"]],
+      steps: ["Boil onions, tomatoes and cashews for 8 minutes, cool and blend smooth.", "Heat butter, cook ginger-garlic paste for a minute, add the paste and cook until the fat separates.", "Add salt, garam masala and half a cup of water; simmer 5 minutes.", "Stir in cream and paneer, warm through for 2 minutes and serve."] } },
+  { id: "street", art: "street", tile: "#3FA34D", title: "Street Food & Chaat", hi: "स्ट्रीट फूड और चाट", level: "All levels",
+    blurb: "Imli and hari chutney, pani puri, pyaaz kachori, samosa, pav bhaji and dahi bhalla.",
+    lessons: [["Chutneys: imli & hari", 14, true], ["Pani Puri", 25], ["Pyaaz Kachori", 30], ["Samosa", 26], ["Pav Bhaji", 22], ["Aloo Tikki Chaat", 18], ["Dahi Bhalla", 20]],
+    recipeAt: 0,
+    recipe: { dish: "Imli Chutney", serves: "Makes about 1½ cups", ing: [["100 g", "Imli (tamarind)"], ["150 g", "Gud (jaggery)"], ["2 cups", "Hot water"], ["1 tsp", "Bhuna jeera powder"], ["½ tsp", "Saunth (dry ginger)"], ["½ tsp", "Kala namak"], ["½ tsp", "Lal mirch powder"]],
+      steps: ["Soak imli in hot water for 30 minutes, then mash and strain.", "Cook the pulp with gud on medium heat for 10 minutes.", "Add all the spices and simmer until it coats a spoon.", "Cool completely and keep in the fridge for up to two weeks."] } },
+  { id: "chinese", art: "chinese", tile: "#0F8B8D", title: "Indo-Chinese", hi: "इंडो-चाइनीज़", level: "Intermediate",
+    blurb: "Sauces and wok basics, hakka noodles, manchurian, fried rice, spring rolls and chilli paneer.",
+    lessons: [["Sauces & wok basics", 15, true], ["Veg Hakka Noodles", 18], ["Veg Manchurian (dry & gravy)", 24], ["Veg Fried Rice", 14], ["Spring Rolls", 22], ["Chilli Paneer", 18], ["Hot & Sour Soup", 12]],
+    recipeAt: 2,
+    recipe: { dish: "Veg Manchurian balls", serves: "Makes about 16 balls", ing: [["2 cups", "Cabbage, finely grated"], ["1", "Carrot, grated"], ["½", "Capsicum, finely chopped"], ["4 tbsp", "Maida"], ["3 tbsp", "Cornflour"], ["1 tsp", "Ginger-garlic, minced"], ["½ tsp", "Salt"], ["", "Oil for frying"]],
+      steps: ["Mix the vegetables with salt and rest 5 minutes; squeeze out the water.", "Add maida, cornflour and ginger-garlic, and mix into a soft dough.", "Roll into small balls and fry on medium heat until deep golden.", "Toss in the manchurian sauce just before serving."] } },
+  { id: "baking", art: "baking", tile: "#EF8FB0", title: "Eggless Cakes & Baking", hi: "एगलेस केक और बेकिंग", level: "Beginner",
+    blurb: "Oven, cooker and measurements, then sponge, truffle cake, brownies, atta biscuits and pizza.",
+    lessons: [["Oven, cooker & measuring cups", 14, true], ["Eggless Vanilla Sponge", 26], ["Chocolate Truffle Cake", 32], ["Brownies", 20], ["Atta Biscuits", 18], ["Pizza from scratch", 28], ["Whipped cream & piping", 24]],
+    recipeAt: 1,
+    recipe: { dish: "Eggless Vanilla Sponge", serves: "One 7-inch cake", ing: [["180 g", "Maida"], ["200 g", "Condensed milk"], ["180 ml", "Milk, room temperature"], ["60 ml", "Oil or melted butter"], ["1 tsp", "Baking powder"], ["½ tsp", "Baking soda"], ["1 tsp", "Vanilla essence"]],
+      steps: ["Preheat the oven to 180°C and line a 7-inch tin.", "Whisk condensed milk, oil and vanilla until smooth.", "Sift in maida, baking powder and soda; fold gently while adding the milk.", "Bake 30–35 minutes until a toothpick comes out clean. Cool before cutting."] } },
+  { id: "mithai", art: "mithai", tile: "#7A4DB5", title: "Mithai & Desserts", hi: "मिठाई", level: "Intermediate",
+    blurb: "Chashni basics, gulab jamun, rasmalai, kaju katli, ghevar, besan chakki and gajar halwa.",
+    lessons: [["Chashni: one, two & three taar", 16, true], ["Gulab Jamun", 24], ["Rasmalai", 30], ["Kaju Katli", 20], ["Ghevar", 34], ["Besan Chakki", 22], ["Gajar Halwa", 18]],
+    recipeAt: 1,
+    recipe: { dish: "Gulab Jamun", serves: "Makes about 20", ing: [["200 g", "Khoya (mawa)"], ["50 g", "Paneer, crumbled"], ["2 tbsp", "Maida"], ["1 pinch", "Baking soda"], ["2 cups", "Sugar"], ["2 cups", "Water"], ["4", "Elaichi, crushed"], ["", "Ghee for frying"]],
+      steps: ["Boil sugar, water and elaichi for 6–7 minutes for a light syrup; keep it warm.", "Knead khoya, paneer, maida and soda into a smooth dough with no cracks.", "Shape small balls and fry on low heat, stirring the ghee, until dark brown.", "Drop them into the warm syrup and rest for at least 2 hours."] } }
+];
+export const PLANS = [
+  { id: "monthly", name: "Monthly", hi: "मासिक", price: 999, months: 1, tag: "",
+    features: ["All video classes for 1 month", "Recipe notes with every lesson", "Doubt support on WhatsApp"] },
+  { id: "six", name: "6 Months", hi: "पूरा कोर्स", price: 5999, months: 6, tag: "Full course",
+    features: ["All video classes for 6 months", "Recipe notes with every lesson", "Doubt support on WhatsApp", "Certificate when you finish a course"] }
+];
+export const DISHES = [["दाल बाटी", "Dal Baati"], ["घेवर", "Ghevar"], ["प्याज़ कचौरी", "Pyaaz Kachori"], ["शाही पनीर", "Shahi Paneer"], ["पानी पूरी", "Pani Puri"], ["गट्टे की सब्ज़ी", "Gatte ki Sabzi"], ["हक्का नूडल्स", "Hakka Noodles"], ["गुलाब जामुन", "Gulab Jamun"], ["केर सांगरी", "Ker Sangri"], ["चॉकलेट केक", "Chocolate Cake"], ["मिर्ची वड़ा", "Mirchi Vada"], ["काजू कतली", "Kaju Katli"]];

@@ -1,0 +1,112 @@
+rules_version = '2';
+
+// Shri Karni Chef Academy — who can read and write what.
+// Admins carry the custom claim `admin: true` (set by scripts/create-admin.mjs or the setStaff function).
+// Paid lesson videos are readable only by students whose access has not run out.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isAdmin() { return signedIn() && request.auth.token.admin == true; }
+    function isMe(uid) { return signedIn() && request.auth.uid == uid; }
+    function nowMs() { return request.time.toMillis(); }
+    function accessOf(uid) { return get(/databases/$(database)/documents/access/$(uid)).data; }
+    function hasAccess(courseId) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/access/$(request.auth.uid))
+        && accessOf(request.auth.uid).get('blocked', false) == false
+        && (accessOf(request.auth.uid).get('allUntil', 0) > nowMs()
+            || accessOf(request.auth.uid).get('courses', {}).get(courseId, 0) > nowMs());
+    }
+    function onlyKeys(keys) { return request.resource.data.keys().hasOnly(keys); }
+    function text(v, max) { return v is string && v.size() <= max; }
+
+    // Public website content
+    match /settings/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /plans/{id}    { allow read: if true; allow write: if isAdmin(); }
+    match /reviews/{id}  { allow read: if true; allow write: if isAdmin(); }
+    match /courses/{id} {
+      allow read: if resource.data.published == true || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    // Video link + recipe of each lesson
+    match /lessonContent/{id} {
+      allow read: if isAdmin() || resource.data.free == true || hasAccess(resource.data.courseId);
+      allow write: if isAdmin();
+    }
+
+    // Course access of each student (only admins and the payment functions change it)
+    match /access/{uid} {
+      allow read: if isMe(uid) || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    match /users/{uid} {
+      allow read: if isMe(uid) || isAdmin();
+      allow create: if isMe(uid)
+        && onlyKeys(['name', 'phone', 'email', 'city', 'createdAt', 'seenAt'])
+        && text(request.resource.data.name, 80) && request.resource.data.name.size() > 0
+        && text(request.resource.data.phone, 20)
+        && text(request.resource.data.city, 60);
+      allow update: if isAdmin() || (isMe(uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'phone', 'city', 'seenAt'])
+        && text(request.resource.data.name, 80) && request.resource.data.name.size() > 0
+        && text(request.resource.data.phone, 20)
+        && text(request.resource.data.city, 60));
+      allow delete: if isAdmin();
+    }
+
+    // Direct UPI payments are created by the student and approved by an admin.
+    // Razorpay payments are written only by the Cloud Functions.
+    function priceIsRight(d) {
+      return (d.kind == 'plan'
+                && d.amount == get(/databases/$(database)/documents/plans/$(d.itemId)).data.price
+                && d.months == get(/databases/$(database)/documents/plans/$(d.itemId)).data.months)
+          || (d.kind == 'course'
+                && d.amount == get(/databases/$(database)/documents/courses/$(d.itemId)).data.price
+                && d.amount > 0);
+    }
+    match /payments/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.method == 'upi'
+        && request.resource.data.status == 'pending'
+        && request.resource.data.utr is string
+        && request.resource.data.utr.matches('^[0-9]{12}$')
+        && existsAfter(/databases/$(database)/documents/utrs/$(request.resource.data.utr))
+        && priceIsRight(request.resource.data);
+      allow update, delete: if isAdmin();
+    }
+    // One document per UPI reference number, so the same UTR can't be used twice.
+    match /utrs/{utr} {
+      allow read, delete: if isAdmin();
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && getAfter(/databases/$(database)/documents/payments/$(request.resource.data.paymentId)).data.utr == utr;
+    }
+
+    match /progress/{uid} {
+      allow read: if isMe(uid) || isAdmin();
+      allow write: if isMe(uid);
+    }
+
+    match /notifications/{id} {
+      allow read: if isAdmin() || (signedIn() && (resource.data.to == request.auth.uid || resource.data.to == 'all'));
+      allow write: if isAdmin();
+    }
+
+    // Staff list, written by the setStaff function
+    match /staff/{uid} { allow read: if isAdmin(); allow write: if false; }
+
+    match /enquiries/{id} {
+      allow create: if onlyKeys(['name', 'phone', 'msg', 'createdAt', 'status'])
+        && text(request.resource.data.name, 80) && request.resource.data.name.size() > 0
+        && text(request.resource.data.phone, 20)
+        && text(request.resource.data.msg, 1000)
+        && request.resource.data.status == 'new';
+      allow read, update, delete: if isAdmin();
+    }
+  }
+}

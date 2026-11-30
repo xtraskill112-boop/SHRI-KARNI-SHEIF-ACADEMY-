@@ -1,0 +1,11 @@
+{
+  "name": "skca-functions",
+  "private": true,
+  "main": "index.js",
+  "type": "commonjs",
+  "engines": { "node": "22" },
+  "dependencies": {
+    "firebase-admin": "13.10.0",
+    "firebase-functions": "6.6.0"
+  }
+}
