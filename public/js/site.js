@@ -96,14 +96,15 @@ export function viewHome(ui) {
   const monthly = monthlyPlan(), fp = featuredPlan();
   const freeCourse = cs.find(c => c.isFree || freeLessonOf(c));
   return page(`
-  <section class="hero ${chef.photo ? "has-chef" : ""}">${DOODLES}<div class="wrap hero-in">
+  <section class="hero has-chef">${DOODLES}<div class="wrap hero-in">
     <div class="hero-copy">
       <h1>${esc(s.headline)}</h1>
       <p class="hi-line">${esc(s.hiLine)}</p>
       <div class="badges"><span class="bdg b-green">${ic("play")}Free demo lesson</span><span class="bdg b-blue"><b class="hi">हिंदी</b> Hindi classes</span><span class="bdg b-peach">${ic("note")}Recipe card with every lesson</span></div>
       <div class="hero-ctas"><a class="btn btn-dark btn-xl" href="${S.user ? "#/dashboard" : "#/register"}">${S.user ? "Go to my classes" : "Get Started"}${ic("arrow")}</a>${freeCourse ? `<button class="btn btn-outline btn-xl" data-action="free-lesson">${ic("play")}Watch a free lesson</button>` : ""}</div>
     </div>
-    ${chef.photo ? `<figure class="hero-chef"><img src="${esc(chef.photo)}" alt="${esc(chef.name || "Head chef")}"><figcaption><b>${esc(chef.name || "")}</b>${esc(chef.title || "")}</figcaption></figure>` : ""}
+    ${chef.photo ? `<figure class="hero-chef"><img src="${esc(chef.photo)}" alt="${esc(chef.name || "Head chef")}"><figcaption><b>${esc(chef.name || "")}</b>${esc(chef.title || "")}</figcaption></figure>`
+      : `<figure class="hero-chef mascot"><span class="m-ring" aria-hidden="true"></span><img src="/img/chef-mascot.webp" alt="Illustration of a smiling chef" width="408" height="574" fetchpriority="high"><span class="m-tag t1" aria-hidden="true">${ic("play")}Free demo</span><span class="m-tag t2 hi" aria-hidden="true">हिंदी में</span></figure>`}
   </div>
   <div class="wrap"><form class="big-search" data-form="search" role="search">${ic("search")}<label class="sr" for="q-hero">Search for dishes or courses</label><input id="q-hero" name="q" type="search" placeholder="Search for dishes, e.g. paneer, cake, samosa" autocomplete="off" value="${esc(ui.q || "")}"><button class="btn btn-dark" type="submit">Search</button></form></div>
   </section>
