@@ -6,6 +6,7 @@ import { COURSES as STARTER_COURSES, PLANS as STARTER_PLANS } from "./starter.js
 
 export const actions = {}, forms = {};
 const TABS = [["dash", "Dashboard", "grid"], ["payments", "Payments", "rupee"], ["students", "Students", "users"], ["courses", "Courses", "book"], ["plans", "Fees & plans", "tag"], ["reports", "Reports", "note"], ["enquiries", "Enquiries", "chat"], ["notify", "Notifications", "bell"], ["website", "Website", "sliders"], ["staff", "Staff & login", "shield"]];
+const GROUPS = [["Overview", ["dash", "reports"]], ["Sales", ["payments", "plans"]], ["Learning", ["students", "courses"]], ["Engagement", ["enquiries", "notify"]], ["Settings", ["website", "staff"]]];
 const ui = { payFilter: "pending", paySearch: "", stuFilter: "all", stuSearch: "", from: "", to: "", contents: {}, openLesson: null };
 const user = id => S.adm.users.find(u => u.id === id) || {};
 const isPaid = p => p.status === "approved" || p.status === "paid";
@@ -32,16 +33,23 @@ export function viewAdmin(tab = "dash", id = "") {
   const cur = tab === "student" ? "students" : tab === "course" ? "courses" : tab;
   const views = { dash, payments, students, student: () => studentDetail(id), courses, course: () => courseEditor(id), plans, reports, enquiries, notify, website, staff };
   const body = (views[tab] || dash)();
+  const name = S.user.displayName || "Admin";
+  const nav = GROUPS.map(([g, keys]) => `<div class="nav-group"><span class="ng-label">${g}</span>${keys.map(k => { const [, label, i] = TABS.find(t => t[0] === k); return `<a href="#/admin/${k}" class="anav" aria-current="${k === cur}"><span class="nav-ic">${ic(i)}</span>${label}${counts[k] ? `<span class="count num">${counts[k]}</span>` : ""}</a>`; }).join("")}</div>`).join("");
   return `<div class="admin">
     <aside class="admin-side">
-      <a class="brand" href="#/" aria-label="Open the website">${logoHTML(S.settings.logo)}<span class="brand-name"><b>${esc(S.settings.name.replace(/\s*chef academy\s*$/i, ""))}</b><small>Admin</small></span></a>
-      <nav class="admin-nav" aria-label="Admin sections">${TABS.map(([k, label, i]) => `<a href="#/admin/${k}" class="anav" aria-current="${k === cur}">${ic(i)}${label}${counts[k] ? `<span class="count num">${counts[k]}</span>` : ""}</a>`).join("")}</nav>
-      <div class="who">${avatar(S.user.displayName || "Admin")}<div><b>${esc(S.user.displayName || "Admin")}</b>${S.isOwner ? "Owner" : "Staff"} · <button class="linkish" data-action="admin-logout" style="color:inherit">Log out</button></div></div>
+      <a class="brand" href="#/" aria-label="Open the website">${logoHTML(S.settings.logo)}<span class="brand-name"><b>${esc(S.settings.name.replace(/\s*chef academy\s*$/i, ""))}</b><small>Admin panel</small></span></a>
+      <nav class="admin-nav" aria-label="Admin sections">${nav}</nav>
+      <a class="side-site" href="#/" target="_blank" rel="noopener">${ic("eye")}<span><b>View website</b><small>Opens in a new tab</small></span></a>
+      <div class="who">${avatar(name)}<div><b>${esc(name)}</b><small>${S.isOwner ? "Owner" : "Staff"}</small></div><button class="icon-btn sm" data-action="admin-logout" aria-label="Log out" title="Log out">${ic("back")}</button></div>
     </aside>
-    <main class="admin-main">${body}</main>
+    <div class="admin-body">
+      <header class="admin-bar"><div class="crumbs">${ic("home")}<span>Admin</span>${ic("arrow")}<b>${(TABS.find(t => t[0] === cur) || TABS[0])[1]}</b></div>
+        <div class="bar-acts"><a class="bell" href="#/admin/payments" aria-label="Payments waiting">${ic("bell")}${pending ? `<i>${pending}</i>` : ""}</a><span class="bar-user">${avatar(name)}<span><b>${esc(name)}</b><small>${S.isOwner ? "Owner" : "Staff"}</small></span></span></div></header>
+      <main class="admin-main">${body}</main>
+    </div>
   </div>`;
 }
-const top = (title, sub, extra = "") => `<div class="admin-top"><div><h1>${title}</h1><p>${sub}</p></div><div class="top-acts">${extra}<a class="bell" href="#/admin/payments" aria-label="Payments waiting">${ic("bell")}${S.adm.payments.some(p => p.status === "pending") ? `<i>${S.adm.payments.filter(p => p.status === "pending").length}</i>` : ""}</a><a class="btn btn-ghost btn-sm" href="#/">${ic("eye")}View website</a></div></div>`;
+const top = (title, sub, extra = "") => `<div class="admin-top"><div><h1>${title}</h1><p>${sub}</p></div><div class="top-acts">${extra}<a class="btn btn-outline btn-sm" href="#/" target="_blank" rel="noopener">${ic("eye")}View website</a></div></div>`;
 function loginView() {
   return `<main class="admin-login"><form class="auth-card" data-form="admin-login" novalidate>
     <div class="brand">${logoHTML(S.settings.logo)}<span class="brand-name"><b>${esc(S.settings.name)}</b><small>Staff login</small></span></div>
@@ -79,10 +87,10 @@ function dash() {
     ${!S.courses.length ? `<div class="notice wait" style="margin:0 0 1rem"><p>${ic("star")}Your website has no courses yet. Load 6 ready-made sample courses and 2 plans (₹999 monthly, ₹5,999 for 6 months) to start, then edit them.</p><button class="btn btn-primary btn-sm" data-action="starter">Load sample content</button></div>` : ""}
     ${"Notification" in window && Notification.permission === "default" ? `<div class="notice wait" style="margin:0 0 1rem"><p>${ic("bell")}Get a pop-up on this computer when a student submits a UPI payment.</p><button class="btn btn-ghost btn-sm" data-action="notif-perm">Turn on alerts</button></div>` : ""}
     <div class="kpis">
-      ${kpi("Students", "users", S.adm.users.length, `${newUsers} new this week`, "")}
-      ${kpi("Active members", "check", active.length, "can watch classes today", "")}
-      ${kpi("To approve", "clock", pending.length, pending.length ? `UPI payments waiting · <a class="linkish" href="#/admin/payments">Review</a>` : "All payments checked", "", pending.length ? "alert" : "")}
-      ${kpi("Fees this month", "rupee", inr(monthRev), new Date(now).toLocaleString("en-IN", { month: "long", year: "numeric" }), "--kb:var(--surface-2);--kc:var(--ink-soft)")}
+      ${kpi("Students", "users", S.adm.users.length, `${newUsers} new this week`, "", "k1")}
+      ${kpi("Active members", "check", active.length, "can watch classes today", "", "k2")}
+      ${kpi("To approve", "clock", pending.length, pending.length ? `UPI payments waiting · <a class="linkish" href="#/admin/payments">Review</a>` : "All payments checked", "", pending.length ? "k3 alert" : "k3")}
+      ${kpi("Fees this month", "rupee", inr(monthRev), new Date(now).toLocaleString("en-IN", { month: "long", year: "numeric" }), "", "k4")}
     </div>
     <div class="grid-a">
       <div class="panel chart"><div class="panel-head"><h2>Fees collected</h2><span class="chip">Last 6 months · ${inr(months.reduce((a, m) => a + m.v, 0))}</span></div>${barChart(months)}</div>

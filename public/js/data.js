@@ -7,7 +7,7 @@ const { doc, collection, query, where, orderBy, limit, onSnapshot, getDoc, setDo
 export const ADMIN_DOMAIN = "admin.shrikarniacademy.in";
 export const DEFAULT_SETTINGS = {
   name: "Shri Karni Chef Academy", hi: "श्री करणी शेफ एकेडमी", tagline: "Cooking classes in Hindi",
-  headline: "Cook restaurant-style food at home. Learn it in Hindi.",
+  headline: "Learn restaurant-style cooking at home, in Hindi",
   hiLine: "होटल जैसा स्वाद, अपनी रसोई में।",
   heroText: "Step-by-step video cooking classes with a recipe card under every lesson. Watch a free lesson first, then join a plan to open every course.",
   about: "Shri Karni Chef Academy teaches practical Indian cooking in Hindi, from everyday Rajasthani dishes to restaurant-style gravies, street food, baking and sweets. Every class is recorded, so you can learn at your own pace and cook along in your own kitchen.",

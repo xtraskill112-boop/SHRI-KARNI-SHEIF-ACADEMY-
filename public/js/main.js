@@ -6,7 +6,7 @@ import * as stu from "./student.js";
 import * as adm from "./admin.js";
 
 const app = document.getElementById("app");
-const ui = { level: "All", q: "", paid: null };
+const ui = { level: "All", q: "", cat: "all", paid: null };
 const actions = { ...site.actions, ...stu.actions, ...adm.actions };
 const forms = { ...site.forms, ...stu.forms, ...adm.forms };
 let lastKey = "", pendingScroll = null;

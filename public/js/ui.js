@@ -17,6 +17,7 @@ export const totalMinutes = c => (c.lessons || []).reduce((a, l) => a + Number(l
 
 export const ICON = {
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  down: '<path d="M6 9l6 6 6-6"/>',
   home: '<path d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.2 4.2-6.5 8-6.5s7 2.3 8 6.5"/>',
   grid: '<rect x="3" y="3" width="7.5" height="9" rx="2"/><rect x="13.5" y="3" width="7.5" height="5.5" rx="2"/><rect x="13.5" y="11.5" width="7.5" height="9.5" rx="2"/><rect x="3" y="15" width="7.5" height="6" rx="2"/>',
@@ -74,20 +75,21 @@ const DISH = {
   pot: '<path d="M12 28h40v16a10 10 0 01-10 10H22a10 10 0 01-10-10z"/><path d="M6 30h6M52 30h6M20 28c0-4 5-7 12-7s12 3 12 7"/><path d="M26 15c-2-3 2-4 0-7M38 15c-2-3 2-4 0-7"/>'
 };
 const THEMES = [
-  [/rajasth|baati|marwar|thali/i, "thali", "#FF7A1A", "#D9341E"],
-  [/paneer|gravy|curry|punjabi/i, "bowl", "#FFB21A", "#EE5F12"],
-  [/street|chaat|snack/i, "chaat", "#19B57A", "#08745A"],
-  [/chinese|noodle|hakka/i, "noodles", "#F04452", "#A0143C"],
-  [/cake|bak|bread|cookie/i, "cake", "#F25AA5", "#9640DE"],
-  [/mithai|sweet|dessert|halwa/i, "laddoo", "#7B5CFA", "#3A2DB5"]
+  [/rajasth|baati|marwar|thali/i, "thali", "#F2620F", "#C2310C", "Indian meals"],
+  [/paneer|gravy|curry|punjabi/i, "bowl", "#E8A20C", "#B45309", "Indian meals"],
+  [/street|chaat|snack/i, "chaat", "#14A06B", "#047857", "Snacks & street food"],
+  [/chinese|noodle|hakka/i, "noodles", "#E23B4A", "#9F1239", "Snacks & street food"],
+  [/cake|bak|bread|cookie/i, "cake", "#E0458F", "#9D174D", "Baking & sweets"],
+  [/mithai|sweet|dessert|halwa/i, "laddoo", "#6D55F0", "#4338CA", "Baking & sweets"]
 ];
+export const CATEGORIES = [["Indian meals", "thali"], ["Snacks & street food", "chaat"], ["Baking & sweets", "cake"], ["More courses", "pot"]];
 export function courseTheme(c) {
   const key = `${c.id || ""} ${c.title || ""}`;
   const hit = THEMES.find(t => t[0].test(key));
-  if (hit) return { dish: hit[1], c1: hit[2], c2: hit[3] };
+  if (hit) return { dish: hit[1], c1: hit[2], c2: hit[3], cat: hit[4] };
   let h = 0; for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) | 0;
   const t = THEMES[Math.abs(h) % THEMES.length];
-  return { dish: "pot", c1: t[2], c2: t[3] };
+  return { dish: "pot", c1: t[2], c2: t[3], cat: "More courses" };
 }
 export const dishSVG = (name, cls = "art-ic") => `<svg class="${cls}" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${DISH[name] || DISH.pot}</svg>`;
 /** Course cover: the academy's own uploaded image, otherwise generated art. Old bundled stock photos are ignored. */
