@@ -1,0 +1,14 @@
+# Email OTP server. Deployed by .github/workflows/deploy.yml, which fills in the KV id and project id.
+name = "skca-otp"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[vars]
+FIREBASE_PROJECT_ID = "demo-skca"
+ALLOWED_ORIGINS = "http://localhost:5050,http://127.0.0.1:5050"
+SENDER_NAME = "Shri Karni Chef Academy"
+
+[[kv_namespaces]]
+binding = "OTP"
+id = "__KV_ID__"

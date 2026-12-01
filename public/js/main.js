@@ -26,6 +26,7 @@ function view({ parts, q }) {
     case "login": return [site.viewLogin(q.next), "Log in · " + S.settings.name];
     case "register": return [site.viewRegister(q.next), "Create account · " + S.settings.name];
     case "forgot": return [site.viewForgot(), "Reset password · " + S.settings.name];
+    case "verify-email": return [site.viewVerifyEmail(q.next), "Verify your email · " + S.settings.name];
     case "checkout": return [site.viewCheckout(b, c, ui), "Checkout · " + S.settings.name];
     case "dashboard": return [stu.viewDashboard(), "My classes · " + S.settings.name];
     case "learn": return [stu.viewLearn(b, c), (S.courses.find(x => x.id === b)?.title || "Lesson") + " · " + S.settings.name];
@@ -77,6 +78,7 @@ function render() {
   const p = route.parts[0];
   if (p === "learn") stu.hydrateLesson();
   if (p === "checkout") site.prepCheckout(rerender);
+  if (p === "verify-email") site.prepVerify();
   if (p === "admin") adm.prepAdmin().then(() => { if (S.gateway && route.parts[1] === "website" && document.querySelector('[data-form="pay"]') && !app.dataset.gw) { app.dataset.gw = 1; rerender(); } });
 }
 const rerender = () => render();

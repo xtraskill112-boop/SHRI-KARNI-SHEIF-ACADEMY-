@@ -10,3 +10,6 @@ service-account*.json
 .env
 .DS_Store
 functions/.secret.local
+.wrangler/
+otp-worker/secrets.json
+otp-worker/deploy.log

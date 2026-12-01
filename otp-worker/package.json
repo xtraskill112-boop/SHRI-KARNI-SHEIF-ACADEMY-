@@ -1,0 +1,13 @@
+{
+  "name": "skca-otp-worker",
+  "private": true,
+  "description": "Email OTP server (Cloudflare Worker)",
+  "scripts": {
+    "dev": "wrangler dev --port 8787 --var AUTH_EMULATOR_HOST:127.0.0.1:9099 --var MAIL_MODE:log",
+    "test": "node test.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "4.163.0"
+  },
+  "type": "module"
+}

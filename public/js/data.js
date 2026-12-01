@@ -182,6 +182,32 @@ export async function changePassword(current, next) {
   await A.reauthenticateWithCredential(u, A.EmailAuthProvider.credential(u.email, clean(current)));
   await A.updatePassword(u, clean(next));
 }
+/* ---------- email OTP (served by the Cloudflare Worker in otp-worker/) ---------- */
+const otpBase = () => (S.settings.otpUrl || "").replace(/\/+$/, "");
+export const otpEnabled = () => !!otpBase() && S.settings.otpOn !== false;
+/** True for a signed-in email/password student whose email isn't verified yet, when OTP is switched on. */
+export function needsEmailOtp() {
+  const u = auth.currentUser;
+  return !!u && !S.isAdmin && otpEnabled() && !u.emailVerified && u.providerData.some(p => p.providerId === "password");
+}
+async function otpCall(path, body) {
+  const token = await auth.currentUser.getIdToken();
+  let r;
+  try { r = await fetch(otpBase() + path, { method: "POST", headers: { authorization: "Bearer " + token, "content-type": "application/json" }, body: JSON.stringify(body || {}) }); }
+  catch (e) { throw Object.assign(new Error("Could not reach the verification server. Check your internet and try again."), { code: "otp/network" }); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.message || "Something went wrong. Please try again."), { code: "otp/" + (j.error || r.status), wait: j.wait, triesLeft: j.triesLeft });
+  if (j.verified) await refreshVerified();
+  return j;
+}
+async function refreshVerified() {
+  const u = auth.currentUser;
+  await u.reload(); await u.getIdToken(true);
+  await updateDoc(doc(db, "users", u.uid), { emailVerified: true }).catch(() => {});
+  changed();
+}
+export const sendEmailOtp = () => otpCall("/send");
+export const verifyEmailOtp = code => otpCall("/verify", { code });
 export const saveProfile = p => setDoc(doc(db, "users", S.user.uid), { name: p.name.trim(), phone: digits(p.phone), city: (p.city || "").trim() }, { merge: true });
 export const markSeen = () => S.user && S.profile && updateDoc(doc(db, "users", S.user.uid), { seenAt: Date.now() }).catch(() => {});
 

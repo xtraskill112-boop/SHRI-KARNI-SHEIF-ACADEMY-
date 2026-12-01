@@ -1,5 +1,5 @@
 // Student area: dashboard, lesson player, payments, notifications, profile, certificate.
-import { S, accessOf, canOpenCourse, canOpenLesson, courseProgress, doneMap, loadContent, markDone, setLast, saveProfile, markSeen, changePassword, friendly } from "./data.js";
+import { S, needsEmailOtp, accessOf, canOpenCourse, canOpenLesson, courseProgress, doneMap, loadContent, markDone, setLast, saveProfile, markSeen, changePassword, friendly } from "./data.js";
 import { esc, inr, fdate, ftime, digits, prettyPhone, hrs, totalMinutes, ic, cover, toast, videoSource } from "./ui.js";
 import { page, go, activePlans, unreadCount, emptyBox } from "./site.js";
 
@@ -44,6 +44,7 @@ export function viewDashboard() {
     </div></section>
   <div class="wrap desk-body">
     ${accountTabs("dashboard")}
+    ${needsEmailOtp() ? `<div class="notice info"><p>${ic("mail")}Please verify your email (${esc(S.user.email)}) with a 6-digit code before you buy a plan.</p><a class="btn btn-dark btn-sm" href="#/verify-email?next=dashboard">Verify email</a></div>` : ""}
     ${access.blocked ? `<div class="notice bad"><p>${ic("lock")}Your access is paused. Please call the academy on ${esc(prettyPhone(S.settings.phone))}.</p></div>` : ""}
     ${pending.map(p => `<div class="notice wait"><p>${ic("clock")}Your UPI payment of ${inr(p.amount)} for ${esc(p.itemName)} is being checked by the academy. You will get a notification when it is confirmed.</p></div>`).join("")}
     ${!access.blocked && until && until < 4e12 && daysLeft <= 7 ? `<div class="notice wait"><p>${ic("cal")}Your access ends on ${fdate(until)}. Renew before then to keep watching.</p></div>` : ""}

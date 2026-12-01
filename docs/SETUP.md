@@ -77,3 +77,7 @@ Firebase console → **Hosting → Add custom domain** → jo DNS records bataye
 - Password: `ADMIN_PASSWORD` secret wala
 - Password badalna: Admin → **Staff & login → Change your password**
 - Staff ko admin banana: wo pehle website pe student account banaye, phir Staff & login me unka email daalo.
+
+## Email OTP (6-digit code)
+
+Step-by-step: [EMAIL-OTP.md](EMAIL-OTP.md)

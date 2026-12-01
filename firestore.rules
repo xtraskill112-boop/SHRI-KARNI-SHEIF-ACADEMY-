@@ -49,8 +49,11 @@ service cloud.firestore {
         && text(request.resource.data.name, 80) && request.resource.data.name.size() > 0
         && text(request.resource.data.phone, 20)
         && text(request.resource.data.city, 60);
+      // emailVerified can only be set to true once Firebase Auth says the email is verified (by the OTP server)
       allow update: if isAdmin() || (isMe(uid)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'phone', 'city', 'seenAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'phone', 'city', 'seenAt', 'emailVerified'])
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['emailVerified'])
+            || (request.resource.data.emailVerified == true && request.auth.token.email_verified == true))
         && text(request.resource.data.name, 80) && request.resource.data.name.size() > 0
         && text(request.resource.data.phone, 20)
         && text(request.resource.data.city, 60));
@@ -67,6 +70,12 @@ service cloud.firestore {
                 && d.amount == get(/databases/$(database)/documents/courses/$(d.itemId)).data.price
                 && d.amount > 0);
     }
+    // When the admin switches on email OTP, only students with a verified email can submit a payment.
+    function emailOk() {
+      return !exists(/databases/$(database)/documents/settings/site)
+        || get(/databases/$(database)/documents/settings/site).data.get('otpOn', false) != true
+        || request.auth.token.email_verified == true;
+    }
     match /payments/{id} {
       allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
       allow create: if signedIn()
@@ -76,7 +85,8 @@ service cloud.firestore {
         && request.resource.data.utr is string
         && request.resource.data.utr.matches('^[0-9]{12}$')
         && existsAfter(/databases/$(database)/documents/utrs/$(request.resource.data.utr))
-        && priceIsRight(request.resource.data);
+        && priceIsRight(request.resource.data)
+        && emailOk();
       allow update, delete: if isAdmin();
     }
     // One document per UPI reference number, so the same UTR can't be used twice.

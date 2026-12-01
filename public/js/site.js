@@ -1,5 +1,5 @@
 // Public website: header, footer, home, course page, sign-in pages, checkout.
-import { S, canOpenCourse, canOpenLesson, accessOf, courseProgress, register, login, googleLogin, resetPassword, logout, sendEnquiry, submitUpiPayment, gatewayStatus, createOrder, verifyPayment, friendly } from "./data.js";
+import { S, canOpenCourse, canOpenLesson, accessOf, courseProgress, needsEmailOtp, sendEmailOtp, verifyEmailOtp, register, login, googleLogin, resetPassword, logout, sendEnquiry, submitUpiPayment, gatewayStatus, createOrder, verifyPayment, friendly } from "./data.js";
 import { esc, inr, fdate, digits, prettyPhone, hrs, totalMinutes, ic, avatar, cover, dishSVG, courseTheme, CATEGORIES, logoHTML, toast, qrSVG, smooth } from "./ui.js";
 
 export const go = h => { if (location.hash !== h) location.hash = h; else window.dispatchEvent(new HashChangeEvent("hashchange")); };
@@ -370,6 +370,68 @@ export function viewForgot() {
   </form>`);
 }
 
+/* ---------- email verification (6-digit code) ---------- */
+const otp = { uid: "", resendAt: 0, timer: 0 };
+export function viewVerifyEmail(next) {
+  if (!S.user) { go("#/login"); return ""; }
+  if (!needsEmailOtp()) { go(next ? "#/" + next : "#/dashboard"); return ""; }
+  return page(`<div class="otp-wrap"><form class="otp-card" data-form="otp" data-next="${esc(next || "")}" novalidate>
+    <span class="otp-ic">${ic("mail")}</span>
+    <div><h1>Verify your email</h1><p class="sub">We sent a 6-digit code to <b>${esc(S.user.email)}</b>. Enter it below. The code expires in 5 minutes.</p></div>
+    <div class="otp-boxes" role="group" aria-label="6-digit verification code">${[0, 1, 2, 3, 4, 5].map(i => `<input class="otp-box" id="otp-${i}" inputmode="numeric" pattern="[0-9]*" maxlength="1" ${i === 0 ? 'autocomplete="one-time-code"' : 'autocomplete="off"'} aria-label="Digit ${i + 1}">`).join("")}</div>
+    <p class="form-msg" data-err role="alert" hidden></p>
+    <button class="btn btn-dark btn-lg btn-block" type="submit">Verify email</button>
+    <p class="otp-resend" id="otp-resend" aria-live="polite"></p>
+    <p class="otp-help">${ic("info")}Can't find it? Check your Spam or Promotions folder.</p>
+    <p class="switch">Not your email? <button type="button" class="link" data-action="logout">Log out and use another account</button></p>
+  </form></div>`);
+}
+const otpErr = (msg, cls = "bad") => { const f = document.querySelector('[data-form="otp"]'); if (f) setErr(f, msg, cls); };
+function paintResend() {
+  const el = document.getElementById("otp-resend");
+  if (!el) { clearInterval(otp.timer); return; }
+  const left = Math.max(0, Math.ceil((otp.resendAt - Date.now()) / 1000));
+  el.innerHTML = left ? `Didn't get the code? You can resend in <b class="num">${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}</b>` : `Didn't get the code? <button type="button" class="link" data-action="otp-resend">Resend code</button>`;
+  if (!left) clearInterval(otp.timer);
+}
+function startTimer(seconds) { otp.resendAt = Date.now() + seconds * 1000; clearInterval(otp.timer); paintResend(); otp.timer = setInterval(paintResend, 1000); }
+async function sendCode(silent) {
+  try { const r = await sendEmailOtp(); if (r.verified) return; startTimer(r.resendIn || 60); if (!silent) otpErr(`A new code was sent to ${S.user.email}.`, "ok"); }
+  catch (e) { if (e.wait) startTimer(e.wait); otpErr(e.code === "otp/wait" ? "A code was sent a moment ago. Check your inbox, or resend when the timer ends." : e.message, e.code === "otp/wait" ? "ok" : "bad"); }
+}
+/** Runs after the verify page renders: wires the 6 boxes and sends the first code once per sign-in. */
+export function prepVerify() {
+  const boxes = [...document.querySelectorAll(".otp-box")];
+  if (!boxes.length) return;
+  const form = boxes[0].form;
+  const fill = (from, digits) => { digits.split("").slice(0, 6 - from).forEach((d, k) => { boxes[from + k].value = d; }); const nxt = boxes.find(b => !b.value) || boxes[5]; nxt.focus(); if (boxes.every(b => b.value)) form.requestSubmit(); };
+  boxes.forEach((b, i) => {
+    b.addEventListener("input", () => { const d = b.value.replace(/\D/g, ""); b.value = ""; if (d) fill(i, d); });
+    b.addEventListener("keydown", e => {
+      if (e.key === "Backspace" && !b.value && i) { boxes[i - 1].value = ""; boxes[i - 1].focus(); e.preventDefault(); }
+      if (e.key === "ArrowLeft" && i) boxes[i - 1].focus();
+      if (e.key === "ArrowRight" && i < 5) boxes[i + 1].focus();
+    });
+    b.addEventListener("paste", e => { const d = (e.clipboardData?.getData("text") || "").replace(/\D/g, ""); if (d) { e.preventDefault(); boxes.forEach(x => { x.value = ""; }); fill(0, d); } });
+  });
+  if (!boxes.some(b => b.value)) boxes[0].focus({ preventScroll: true });
+  if (otp.uid !== S.user.uid) { otp.uid = S.user.uid; sendCode(true); } else paintResend();
+}
+forms.otp = async f => {
+  const code = [...f.querySelectorAll(".otp-box")].map(b => b.value).join("");
+  if (code.length !== 6) return otpErr("Enter all 6 digits of the code.");
+  busy(f, true); setErr(f, "");
+  try {
+    await verifyEmailOtp(code);
+    toast("Email verified.");
+    go(f.dataset.next ? "#/" + f.dataset.next : "#/dashboard");
+  } catch (e) {
+    busy(f, false); otpErr(e.message);
+    if (e.code !== "otp/network") { f.querySelectorAll(".otp-box").forEach(b => { b.value = ""; }); f.querySelector(".otp-box").focus(); }
+  }
+};
+actions["otp-resend"] = b => { b.classList.add("busy"); sendCode(false); };
+
 /* ---------- checkout ---------- */
 const UPI_NOTE = "REGISTATION"; // spelling as given by the academy
 // upi:// for the QR code (read by UPI apps); upi.pe for the button (opens the app on a phone, shows a QR on a computer)
@@ -379,6 +441,7 @@ const period = m => m ? (m === 1 ? "one month" : `${m} months`) : "lifetime";
 export function viewCheckout(kind, id, ui) {
   const next = `checkout/${kind}/${id}`;
   if (!S.user) { go(`#/login?next=${encodeURIComponent(next)}`); return ""; }
+  if (needsEmailOtp()) { go(`#/verify-email?next=${encodeURIComponent(next)}`); return ""; }
   const item = kind === "plan" ? S.plans.find(p => p.id === id && p.active !== false) : S.courses.find(c => c.id === id && c.price > 0);
   if (!item) return page(`<div class="wrap" style="padding-block:3rem">${emptyBox("tag", "This option is no longer available", "The fees may have changed. Please choose again.", `<a class="btn btn-primary" href="#/" data-then="fees">See fees</a>`)}</div>`);
   if (ui.paid) return page(`<div class="wrap">${paidView(ui.paid)}</div>`);
@@ -459,7 +522,7 @@ forms.register = async f => {
   if (!EMAIL.test(d.email)) return invalid(f, "email", "Please enter a valid email address.");
   if (d.password.length < 6) return invalid(f, "password", "Please use at least 6 characters for the password.");
   busy(f, true);
-  try { await register(d); toast("Your account is ready."); go(nextHash(f)); }
+  try { await register(d); toast("Your account is ready."); go(needsEmailOtp() ? `#/verify-email${f.dataset.next ? "?next=" + encodeURIComponent(f.dataset.next) : ""}` : nextHash(f)); }
   catch (e) { setErr(f, friendly(e)); busy(f, false); }
 };
 forms.forgot = async f => {

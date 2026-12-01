@@ -968,3 +968,22 @@ td .sub{display:block;font-size:.8rem;color:var(--muted)}
   .rv{opacity:1;transform:none}
 }
 td .acts{flex-wrap:nowrap}
+
+/* ---------- email verification ---------- */
+.otp-wrap{min-height:calc(100vh - var(--head-h));display:grid;place-items:center;padding:3rem max(20px,env(safe-area-inset-right,0px)) 4rem max(20px,env(safe-area-inset-left,0px));background:linear-gradient(160deg,#F3F1FF,#FFF1E6)}
+.otp-card{width:min(100%,460px);background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:2.2rem 2rem;box-shadow:var(--shadow-lg);display:grid;gap:1.15rem;text-align:center;justify-items:center}
+.otp-ic{width:60px;height:60px;border-radius:18px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent-ink)}
+.otp-ic .ic{width:28px;height:28px}
+.otp-card h1{font-size:1.75rem;font-weight:800;letter-spacing:-.025em}
+.otp-card .sub{color:var(--ink-2);margin-top:.4rem}
+.otp-card .sub b{color:var(--ink);overflow-wrap:anywhere}
+.otp-boxes{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.55rem;width:100%}
+.otp-box{width:100%;aspect-ratio:1/1.15;border:1.5px solid var(--line-2);border-radius:12px;background:var(--surface);text-align:center;font-size:1.6rem;font-weight:800;font-variant-numeric:tabular-nums;caret-color:var(--accent);transition:border-color .15s,box-shadow .15s}
+.otp-box:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 4px color-mix(in oklab,var(--accent) 16%,transparent)}
+.otp-card .form-msg,.otp-card .btn-block{width:100%}
+.otp-resend{color:var(--muted);font-size:.92rem;min-height:1.4em}
+.otp-resend b{color:var(--ink)}
+.otp-help{color:var(--muted);font-size:.85rem}
+.otp-help .ic{margin-right:.3rem}
+@media (max-width:420px){.otp-card{padding:1.8rem 1.2rem}.otp-boxes{gap:.4rem}.otp-box{font-size:1.35rem}}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .otp-wrap{background:linear-gradient(160deg,#1B1838,#24180F)}}
