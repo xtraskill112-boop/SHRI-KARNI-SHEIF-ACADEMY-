@@ -137,7 +137,8 @@ jobs:
           [ -n "$KV_ID" ] || { echo "::error::Could not create the code store. Make the Cloudflare API token from the 'Edit Cloudflare Workers' template and check CLOUDFLARE_ACCOUNT_ID."; exit 1; }
           ORIGINS="https://$PROJECT_ID.web.app,https://$PROJECT_ID.firebaseapp.com${EXTRA_ORIGINS:+,$EXTRA_ORIGINS}"
           sed -i -e "s/__KV_ID__/$KV_ID/" -e "s/^FIREBASE_PROJECT_ID = .*/FIREBASE_PROJECT_ID = \"$PROJECT_ID\"/" \
-                 -e "s|^ALLOWED_ORIGINS = .*|ALLOWED_ORIGINS = \"$ORIGINS\"|" -e "s|^SENDER_NAME = .*|SENDER_NAME = \"$SENDER_NAME\"|" wrangler.toml
+                 -e "s|^ALLOWED_ORIGINS = .*|ALLOWED_ORIGINS = \"$ORIGINS\"|" -e "s|^SENDER_NAME = .*|SENDER_NAME = \"$SENDER_NAME\"|" \
+                 -e "s|^LOGO_URL = .*|LOGO_URL = \"https://$PROJECT_ID.web.app/img/logo-mark-128.png\"|" wrangler.toml
           npx wrangler deploy 2>&1 | tee deploy.log
           URL="$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' deploy.log | head -1)"
           [ -n "$URL" ] || { echo "::error::No workers.dev address yet. In the Cloudflare dashboard open Workers & Pages once (it creates your workers.dev subdomain), then run this again."; exit 1; }

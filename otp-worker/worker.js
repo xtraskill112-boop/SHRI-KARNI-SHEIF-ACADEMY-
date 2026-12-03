@@ -154,7 +154,7 @@ async function sendEmail(to, code, env, uid) {
   const html = `<!doctype html><html><body style="margin:0;background:#f4f4f8;font-family:Arial,Helvetica,sans-serif;color:#16161d">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:24px 12px"><tr><td align="center">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #e7e7ef">
-    <tr><td style="background:#16161d;color:#ffffff;padding:18px 24px;font-size:17px;font-weight:bold">${escHtml(name)}</td></tr>
+    <tr><td style="background:#16161d;color:#ffffff;padding:16px 24px;font-size:17px;font-weight:bold">${env.LOGO_URL ? `<img src="${escHtml(env.LOGO_URL)}" width="40" height="40" alt="" style="vertical-align:middle;margin-right:10px;border:0">` : ""}<span style="vertical-align:middle">${escHtml(name)}</span></td></tr>
     <tr><td style="padding:28px 24px 8px;font-size:16px;line-height:1.5">Your email verification code is:</td></tr>
     <tr><td style="padding:8px 24px 8px"><div style="font-size:34px;letter-spacing:10px;font-weight:bold;background:#fff1e8;color:#c2410c;border-radius:10px;padding:16px 0;text-align:center">${code}</div></td></tr>
     <tr><td style="padding:12px 24px 4px;font-size:14px;line-height:1.5;color:#40404f">This code expires in <b>5 minutes</b>. Do not share it with anyone, including the academy.</td></tr>

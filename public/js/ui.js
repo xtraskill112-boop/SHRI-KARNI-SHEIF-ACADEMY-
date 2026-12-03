@@ -100,7 +100,7 @@ export function cover(c, cls = "") {
   return `<span class="cover art ${cls}" style="--c1:${t.c1};--c2:${t.c2}" aria-hidden="true">${dishSVG(t.dish)}<span class="art-hi">${esc(c.hi || c.title || "")}</span></span>`;
 }
 /** Logo: the uploaded image, or the wordmark. */
-export const logoHTML = logo => logo ? `<img class="logo-img" src="${esc(logo)}" alt="">` : `<span class="logo-mark" aria-hidden="true">श्री</span>`;
+export const logoHTML = logo => `<img class="logo-img" src="${esc(logo || "/img/logo-mark.svg")}" alt="" width="44" height="44">`;
 
 // ---- toast / modal ----
 let toastT;

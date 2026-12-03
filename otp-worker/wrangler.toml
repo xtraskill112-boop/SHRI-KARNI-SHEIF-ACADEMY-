@@ -8,6 +8,7 @@ workers_dev = true
 FIREBASE_PROJECT_ID = "demo-skca"
 ALLOWED_ORIGINS = "http://localhost:5050,http://127.0.0.1:5050"
 SENDER_NAME = "Shri Karni Chef Academy"
+LOGO_URL = ""
 
 [[kv_namespaces]]
 binding = "OTP"

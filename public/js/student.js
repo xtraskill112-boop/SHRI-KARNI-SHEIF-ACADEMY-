@@ -213,7 +213,7 @@ export function viewCertificate(cid) {
       <div class="lead">has completed the course</div>
       <div class="course">${esc(c.title)}</div>
       <div class="lead">${c.lessons.length} lessons · ${hrs(totalMinutes(c))} of instruction · ${esc(s.name)}</div>
-      <div class="foot"><div class="sig"><b>${esc(s.chef?.name || s.name)}</b>${esc(s.chef?.name ? (s.chef.title || "Head Chef") : "")}</div><div class="seal" aria-hidden="true">श्री</div><div class="sig" style="text-align:right"><b>${fdate(completedOn)}</b>Certificate no. ${esc(number)}</div></div>
+      <div class="foot"><div class="sig"><b>${esc(s.chef?.name || s.name)}</b>${esc(s.chef?.name ? (s.chef.title || "Head Chef") : "")}</div><img class="seal" src="/img/logo-mark.svg" alt="" aria-hidden="true"><div class="sig" style="text-align:right"><b>${fdate(completedOn)}</b>Certificate no. ${esc(number)}</div></div>
     </div></div>`);
 }
 actions.print = () => window.print();
