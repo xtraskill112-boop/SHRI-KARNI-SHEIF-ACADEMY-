@@ -36,20 +36,23 @@ export function viewAdmin(tab = "dash", id = "") {
   const name = S.user.displayName || "Admin";
   const nav = GROUPS.map(([g, keys]) => `<div class="nav-group"><span class="ng-label">${g}</span>${keys.map(k => { const [, label, i] = TABS.find(t => t[0] === k); return `<a href="#/admin/${k}" class="anav" aria-current="${k === cur}"><span class="nav-ic">${ic(i)}</span>${label}${counts[k] ? `<span class="count num">${counts[k]}</span>` : ""}</a>`; }).join("")}</div>`).join("");
   return `<div class="admin">
-    <aside class="admin-side">
+    <aside class="admin-side" id="admin-side">
       <a class="brand" href="#/" aria-label="Open the website">${logoHTML(S.settings.logo)}<span class="brand-name"><b>${esc(S.settings.name.replace(/\s*chef academy\s*$/i, ""))}</b><small>Admin panel</small></span></a>
       <nav class="admin-nav" aria-label="Admin sections">${nav}</nav>
       <a class="side-site" href="#/" target="_blank" rel="noopener">${ic("eye")}<span><b>View website</b><small>Opens in a new tab</small></span></a>
       <div class="who">${avatar(name)}<div><b>${esc(name)}</b><small>${S.isOwner ? "Owner" : "Staff"}</small></div><button class="icon-btn sm" data-action="admin-logout" aria-label="Log out" title="Log out">${ic("back")}</button></div>
     </aside>
+    <button class="drawer-scrim" data-action="admin-menu" aria-label="Close menu" tabindex="-1"></button>
     <div class="admin-body">
-      <header class="admin-bar"><div class="crumbs">${ic("home")}<span>Admin</span>${ic("arrow")}<b>${(TABS.find(t => t[0] === cur) || TABS[0])[1]}</b></div>
+      <header class="admin-bar"><button class="icon-btn adm-menu" data-action="admin-menu" aria-label="Open menu" aria-controls="admin-side">${ic("menu")}</button>
+        <div class="crumbs"><span class="hide-m">${ic("home")}</span><span class="hide-m">Admin</span><span class="hide-m">${ic("arrow")}</span><b>${(TABS.find(t => t[0] === cur) || TABS[0])[1]}</b></div>
         <div class="bar-acts"><a class="bell" href="#/admin/payments" aria-label="Payments waiting">${ic("bell")}${pending ? `<i>${pending}</i>` : ""}</a><span class="bar-user">${avatar(name)}<span><b>${esc(name)}</b><small>${S.isOwner ? "Owner" : "Staff"}</small></span></span></div></header>
       <main class="admin-main">${body}</main>
+      <nav class="adm-tabbar" aria-label="Quick links">${[["dash", "Home", "grid"], ["payments", "Payments", "rupee"], ["students", "Students", "users"], ["courses", "Courses", "book"]].map(([k, l, i]) => `<a href="#/admin/${k}" ${k === cur ? 'aria-current="page"' : ""}>${ic(i)}${counts[k] ? `<i>${counts[k]}</i>` : ""}<span>${l}</span></a>`).join("")}<button type="button" data-action="admin-menu">${ic("menu")}<span>More</span></button></nav>
     </div>
   </div>`;
 }
-const top = (title, sub, extra = "") => `<div class="admin-top"><div><h1>${title}</h1><p>${sub}</p></div><div class="top-acts">${extra}<a class="btn btn-outline btn-sm" href="#/" target="_blank" rel="noopener">${ic("eye")}View website</a></div></div>`;
+const top = (title, sub, extra = "") => `<div class="admin-top"><div><h1>${title}</h1><p>${sub}</p></div><div class="top-acts">${extra}<a class="btn btn-outline btn-sm hide-m" href="#/" target="_blank" rel="noopener">${ic("eye")}View website</a></div></div>`;
 function loginView() {
   return `<main class="admin-login"><form class="auth-card" data-form="admin-login" novalidate>
     <div class="brand">${logoHTML(S.settings.logo)}<span class="brand-name"><b>${esc(S.settings.name)}</b><small>Staff login</small></span></div>
@@ -506,7 +509,7 @@ function website() {
         <div class="form-row">${f("upi", "UPI ID for direct payments", s.upi, 'placeholder="yourname@okaxis"')}${f("payee", "Name on the UPI account", s.payee)}</div>
         <span class="hint">With a UPI ID, students can also scan a QR and pay you directly. You approve those in Payments. Leave empty to hide this option.</span>
         ${s.otpUrl ? `<label class="check"><input type="checkbox" name="otpOn" ${s.otpOn !== false ? "checked" : ""}> Students must verify their email with a 6-digit code before paying</label><span class="hint">Codes are emailed by the OTP server. Switch this off only if emails stop arriving.</span>`
-          : `<span class="hint">${ic("info")} Email OTP is not set up yet. See docs/EMAIL-OTP.md.</span>`}
+          : `<span class="hint">${ic("info")} Email OTP (6-digit code) is not switched on yet.</span>`}
         <p class="form-msg bad" data-err hidden></p><div><button class="btn btn-primary" type="submit">${ic("check")}Save</button></div></form>
       <form class="panel form set-sec" data-form="chef" novalidate><h2>${ic("hat")}Chef / About</h2>
         <div class="upload">${ch.photo ? `<img class="thumb-prev" style="width:80px;aspect-ratio:4/5" src="${esc(ch.photo)}" alt="">` : ""}<input type="file" accept="image/*" data-upload="chef" aria-label="Upload chef photo"><span class="bar-prog" hidden><i></i></span></div>
@@ -569,4 +572,12 @@ export const searches = {
   pay: el => { ui.paySearch = el.value; },
   stu: el => { ui.stuSearch = el.value; }
 };
-export async function prepAdmin() { if (S.isAdmin && S.gateway === null) await gatewayStatus(); }
+export async function prepAdmin() {
+  // On phones, tables become cards: give every cell the label of its column.
+  document.querySelectorAll(".admin-main table").forEach(t => {
+    const heads = [...t.querySelectorAll("thead th")].map(th => th.textContent.trim());
+    t.querySelectorAll("tbody tr").forEach(tr => [...tr.children].forEach((td, i) => { if (heads[i]) td.dataset.label = heads[i]; }));
+  });
+  if (S.isAdmin && S.gateway === null) await gatewayStatus();
+}
+actions["admin-menu"] = () => { const a = document.querySelector(".admin"); if (!a) return; const open = a.classList.toggle("drawer-open"); a.querySelector(".adm-menu")?.setAttribute("aria-expanded", String(open)); if (open) a.querySelector(".admin-nav a")?.focus(); };

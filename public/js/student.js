@@ -206,6 +206,7 @@ export function viewCertificate(cid) {
   const s = S.settings;
   return page(`<div class="wrap cert-page"><div class="cert-actions"><a class="btn btn-ghost btn-sm" href="#/dashboard">${ic("back")}My classes</a><button class="btn btn-primary btn-sm" data-action="print">Print or save as PDF</button><span class="muted" style="font-size:.9rem">In the print window, choose “Save as PDF” to download.</span></div>
     <div class="cert">
+      <img class="cert-logo" src="${esc(s.logo || "/img/logo.svg")}" alt="${esc(s.name)}">
       <div class="brandline">${esc(s.hi)}</div>
       <div class="title">Certificate of Completion</div>
       <div class="lead">This is to certify that</div>

@@ -3,7 +3,8 @@ from fontTools.ttLib import TTFont
 from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.pens.transformPen import TransformPen
 import sys, os
-D = "/tmp/claude-0/logo/"
+import os
+D = os.environ.get("LOGO_DIR", "/tmp/claude-0/logo/")
 def text_path(fontfile, text, size, x, y, anchor="middle", tracking=0):
     """Shaped text -> SVG path d. (x,y) = baseline position; anchor start|middle|end. Returns (d, width)."""
     blob = hb.Blob.from_file_path(fontfile); face = hb.Face(blob); font = hb.Font(face)
@@ -23,6 +24,7 @@ def text_path(fontfile, text, size, x, y, anchor="middle", tracking=0):
 
 DEVA, JAK = D + "deva.ttf", D + "jak.ttf"
 INK, SAF, SAF2, CREAM = "#16161D", "#EA5A0C", "#F7931E", "#FFF7EF"
+SAF3 = "#F2711C"  # solid saffron: gradients print badly in PDFs and some email apps
 
 def toque(cx, top, w):
     """Chef hat: three puffs + crown + band, scaled to width w, top-left anchored at (cx-w/2, top)."""
@@ -42,12 +44,12 @@ def toque(cx, top, w):
 def mark(size=512, bg=True):
     c = size / 2
     shri, _ = text_path(DEVA, "श्री", size * .33, c + size * .012, size * .815)
-    g = f'<defs><linearGradient id="sg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="{SAF2}"/><stop offset="1" stop-color="{SAF}"/></linearGradient></defs>'
+    g = ""
     body = ""
     if bg:
-        body += f'<circle cx="{c}" cy="{c}" r="{c}" fill="{INK}"/><circle cx="{c}" cy="{c}" r="{c*.9:.1f}" fill="none" stroke="url(#sg)" stroke-width="{size*.022:.1f}"/>'
+        body += f'<circle cx="{c}" cy="{c}" r="{c}" fill="{INK}"/><circle cx="{c}" cy="{c}" r="{c*.9:.1f}" fill="none" stroke="{SAF3}" stroke-width="{size*.022:.1f}"/>'
     body += toque(c, size * .135, size * .36)
-    body += f'<path d="{shri}" fill="url(#sg)"/>'
+    body += f'<path d="{shri}" fill="{SAF3}"/>'
     return g + body
 
 def svg(w, h, inner, title):
