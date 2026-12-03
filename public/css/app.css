@@ -1047,3 +1047,9 @@ td .acts{flex-wrap:nowrap}
   .admin-main td .acts{justify-content:flex-end}
   .admin-main td .chip{white-space:normal}
 }
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]) .k1{--kc:#25214A;--kt:#B0A8FF}
+  :root:not([data-theme="light"]) .k2{--kc:#123426;--kt:#4ED197}
+  :root:not([data-theme="light"]) .k3{--kc:#352A12;--kt:#F2B45C}
+  :root:not([data-theme="light"]) .k4{--kc:#3A2112;--kt:#FF9A5E}
+}
