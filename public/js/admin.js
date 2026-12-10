@@ -7,7 +7,7 @@ import { COURSES as STARTER_COURSES, PLANS as STARTER_PLANS } from "./starter.js
 export const actions = {}, forms = {};
 const TABS = [["dash", "Dashboard", "grid"], ["payments", "Payments", "rupee"], ["students", "Students", "users"], ["courses", "Courses", "book"], ["plans", "Fees & plans", "tag"], ["reports", "Reports", "note"], ["enquiries", "Enquiries", "chat"], ["notify", "Notifications", "bell"], ["website", "Website", "sliders"], ["staff", "Staff & login", "shield"]];
 const GROUPS = [["Overview", ["dash", "reports"]], ["Sales", ["payments", "plans"]], ["Learning", ["students", "courses"]], ["Engagement", ["enquiries", "notify"]], ["Settings", ["website", "staff"]]];
-const ui = { payFilter: "pending", paySearch: "", stuFilter: "all", stuSearch: "", from: "", to: "", contents: {}, openLesson: null };
+const ui = { gq: "", payFilter: "pending", paySearch: "", stuFilter: "all", stuSearch: "", from: "", to: "", contents: {}, openLesson: null };
 const user = id => S.adm.users.find(u => u.id === id) || {};
 const isPaid = p => p.status === "approved" || p.status === "paid";
 const payChip = p => ({ approved: `<span class="chip dot ok">Approved</span>`, paid: `<span class="chip dot ok">Paid online</span>`, pending: `<span class="chip dot wait">Waiting</span>`, created: `<span class="chip">Started</span>`, failed: `<span class="chip dot bad">Failed</span>`, rejected: `<span class="chip dot bad">Rejected</span>` }[p.status] || esc(p.status));
@@ -75,37 +75,71 @@ actions["admin-logout"] = async () => { await logout(); toast("Logged out."); go
 
 /* ---------- dashboard ---------- */
 const monthKey = t => { const d = new Date(t); return d.getFullYear() * 12 + d.getMonth(); };
+const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} hr ago` : m < 2880 ? "yesterday" : fdate(t); };
+const waTo = (phone, text = "") => `https://wa.me/91${digits(phone).slice(-10)}${text ? "?text=" + encodeURIComponent(text) : ""}`;
+const telTo = phone => `tel:+91${digits(phone).slice(-10)}`;
 function dash() {
   const now = Date.now(), paid = S.adm.payments.filter(isPaid);
-  const monthRev = paid.filter(p => monthKey(p.createdAt) === monthKey(now)).reduce((a, p) => a + p.amount, 0);
+  const thisM = monthKey(now), sum = list => list.reduce((a, p) => a + (p.amount || 0), 0);
+  const monthRev = sum(paid.filter(p => monthKey(p.createdAt) === thisM));
+  const lastRev = sum(paid.filter(p => monthKey(p.createdAt) === thisM - 1));
+  const totalRev = sum(paid);
+  const trend = lastRev ? Math.round((monthRev - lastRev) / lastRev * 100) : null;
   const active = S.adm.users.filter(u => stuStatus(u.id).key === "active");
   const pending = S.adm.payments.filter(p => p.status === "pending");
-  const expiring = active.filter(u => { const t = untilOf(u.id); return t < now + 10 * DAY; }).sort((a, b) => untilOf(a.id) - untilOf(b.id));
-  const months = []; for (let i = 5; i >= 0; i--) { const d = new Date(now); d.setDate(1); d.setMonth(d.getMonth() - i); const k = monthKey(d); months.push({ label: d.toLocaleString("en-IN", { month: "short" }), v: paid.filter(p => monthKey(p.createdAt) === k).reduce((a, p) => a + p.amount, 0) }); }
+  const newEq = S.adm.enquiries.filter(e => e.status === "new");
+  const expiring = active.filter(u => untilOf(u.id) < now + 10 * DAY).sort((a, b) => untilOf(a.id) - untilOf(b.id));
+  const months = []; for (let i = 5; i >= 0; i--) { const d = new Date(now); d.setDate(1); d.setMonth(d.getMonth() - i); const k = monthKey(d); months.push({ label: d.toLocaleString("en-IN", { month: "short" }), v: sum(paid.filter(p => monthKey(p.createdAt) === k)) }); }
   const watched = S.courses.map(c => ({ c, n: Object.values(S.adm.progress).reduce((a, p) => a + Object.keys((p.done || {})[c.id] || {}).length, 0) })).sort((a, b) => b.n - a.n);
   const wmax = Math.max(1, ...watched.map(w => w.n));
   const newUsers = S.adm.users.filter(u => u.createdAt > now - 7 * DAY).length;
   const hr = new Date().getHours();
+  const trendChip = trend === null ? "" : `<span class="trend ${trend >= 0 ? "up" : "down"}">${trend >= 0 ? "▲" : "▼"} ${Math.abs(trend)}%</span>`;
+  // recent activity: sign-ups, payments and enquiries, newest first
+  const feed = [
+    ...S.adm.users.map(u => ({ t: u.createdAt, icon: "user", cls: "f-user", html: `<b>${esc(u.name || "A student")}</b> created an account${u.city ? ` · ${esc(u.city)}` : ""}`, href: `#/admin/student/${u.id}` })),
+    ...S.adm.payments.filter(p => p.status !== "created").map(p => ({ t: p.createdAt, icon: "rupee", cls: p.status === "pending" ? "f-wait" : isPaid(p) ? "f-paid" : "f-bad", html: `<b>${esc(p.name || "A student")}</b> ${p.status === "pending" ? "sent a UPI payment of" : isPaid(p) ? "paid" : "payment not confirmed:"} <b>${inr(p.amount)}</b> · ${esc(p.itemName || "")}`, href: p.status === "pending" ? "#/admin/payments" : `#/admin/student/${p.uid}` })),
+    ...S.adm.enquiries.map(e => ({ t: e.createdAt, icon: "chat", cls: "f-eq", html: `<b>${esc(e.name || "Someone")}</b> sent an enquiry${e.msg ? `: “${esc(e.msg.slice(0, 60))}${e.msg.length > 60 ? "…" : ""}”` : ""}`, href: "#/admin/enquiries" }))
+  ].filter(x => x.t).sort((a, b) => b.t - a.t).slice(0, 8);
+  const q = ui.gq.trim().toLowerCase();
+  const results = q.length < 2 ? null : [
+    ...S.adm.users.filter(u => `${u.name} ${u.phone} ${u.email} ${u.city}`.toLowerCase().includes(q)).slice(0, 6).map(u => ({ href: `#/admin/student/${u.id}`, icon: avatar(u.name || "?"), title: esc(u.name || "Student"), sub: `${esc(prettyPhone(u.phone))} · ${esc(u.email || "")}`, tag: `<span class="chip dot ${stuStatus(u.id).cls}">${stuStatus(u.id).label}</span>` })),
+    ...S.adm.payments.filter(p => p.status !== "created" && `${p.utr} ${p.name} ${p.phone}`.toLowerCase().includes(q)).slice(0, 6).map(p => ({ href: p.uid ? `#/admin/student/${p.uid}` : "#/admin/payments", icon: `<span class="res-ic">${ic("rupee")}</span>`, title: `${inr(p.amount)} · ${esc(p.name || "Student")}`, sub: `${esc(p.itemName || "")} · UTR <span class="mono">${esc(p.utr || "—")}</span> · ${ftime(p.createdAt)}`, tag: payChip(p) }))
+  ];
   return top(`${hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening"}, ${esc((S.user.displayName || "Chef").split(" ")[0])}`, new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })) + `
     ${!S.courses.length ? `<div class="notice wait" style="margin:0 0 1rem"><p>${ic("star")}Your website has no courses yet. Load 6 ready-made sample courses and 2 plans (₹999 monthly, ₹5,999 for 6 months) to start, then edit them.</p><button class="btn btn-primary btn-sm" data-action="starter">Load sample content</button></div>` : ""}
-    ${"Notification" in window && Notification.permission === "default" ? `<div class="notice wait" style="margin:0 0 1rem"><p>${ic("bell")}Get a pop-up on this computer when a student submits a UPI payment.</p><button class="btn btn-ghost btn-sm" data-action="notif-perm">Turn on alerts</button></div>` : ""}
+    ${"Notification" in window && Notification.permission === "default" ? `<div class="notice info" style="margin:0 0 1rem"><p>${ic("bell")}Get a pop-up on this device when a student sends a UPI payment.</p><button class="btn btn-outline btn-sm" data-action="notif-perm">Turn on alerts</button></div>` : ""}
+    <div class="dash-search"><div class="gsearch">${ic("search")}<input class="input" type="search" id="gsearch" data-search="g" placeholder="Search student, mobile, email or UTR" value="${esc(ui.gq)}" aria-label="Search students and payments" autocomplete="off"></div>
+      ${results ? `<div class="g-results">${results.length ? results.map(r => `<a class="g-row" href="${r.href}">${r.icon}<span class="g-txt"><b>${r.title}</b><small>${r.sub}</small></span>${r.tag}</a>`).join("") : `<p class="empty">${ic("search")}Nothing matches “${esc(ui.gq)}”.</p>`}</div>` : ""}</div>
+    <div class="quick">
+      <a class="qa ${pending.length ? "hot" : ""}" href="#/admin/payments"><span>${ic("rupee")}</span><b>Approve payments</b>${pending.length ? `<i>${pending.length}</i>` : ""}</a>
+      <a class="qa" href="#/admin/students"><span>${ic("users")}</span><b>Give access</b></a>
+      <button class="qa" data-action="new-course"><span>${ic("plus")}</span><b>Add course</b></button>
+      <a class="qa" href="#/admin/notify"><span>${ic("bell")}</span><b>Send notice</b></a>
+      <a class="qa ${newEq.length ? "hot" : ""}" href="#/admin/enquiries"><span>${ic("chat")}</span><b>Enquiries</b>${newEq.length ? `<i>${newEq.length}</i>` : ""}</a>
+      <a class="qa" href="#/admin/website"><span>${ic("sliders")}</span><b>Edit website</b></a>
+    </div>
     <div class="kpis">
-      ${kpi("Students", "users", S.adm.users.length, `${newUsers} new this week`, "", "k1")}
-      ${kpi("Active members", "check", active.length, "can watch classes today", "", "k2")}
+      ${kpi("Fees this month", "rupee", inr(monthRev), `${trendChip}${trend === null ? new Date(now).toLocaleString("en-IN", { month: "long" }) : " vs last month"}`, "", "k4")}
+      ${kpi("Total collected", "trend", inr(totalRev), `${paid.length} payment${paid.length === 1 ? "" : "s"} so far`, "", "k1")}
+      ${kpi("Students", "users", S.adm.users.length, `${active.length} active · ${newUsers} new this week`, "", "k2")}
       ${kpi("To approve", "clock", pending.length, pending.length ? `UPI payments waiting · <a class="linkish" href="#/admin/payments">Review</a>` : "All payments checked", "", pending.length ? "k3 alert" : "k3")}
-      ${kpi("Fees this month", "rupee", inr(monthRev), new Date(now).toLocaleString("en-IN", { month: "long", year: "numeric" }), "", "k4")}
     </div>
     <div class="grid-a">
       <div class="panel chart"><div class="panel-head"><h2>Fees collected</h2><span class="chip">Last 6 months · ${inr(months.reduce((a, m) => a + m.v, 0))}</span></div>${barChart(months)}</div>
+      <div class="panel"><div class="panel-head"><h2>Recent activity</h2><span class="live"><i></i>Live</span></div>
+        ${feed.length ? `<ul class="feed">${feed.map(f => `<li><a href="${f.href}"><span class="f-ic ${f.cls}">${ic(f.icon)}</span><span class="f-txt">${f.html}<small>${ago(f.t)}</small></span></a></li>`).join("")}</ul>` : `<p class="empty">${ic("info")}Sign-ups, payments and enquiries will appear here.</p>`}</div>
+    </div>
+    <div class="grid-c">
       <div class="panel"><div class="panel-head"><h2>Waiting for approval</h2>${pending.length ? `<a class="linkish" href="#/admin/payments">See all</a>` : ""}</div>
         <div class="list">${pending.length ? pending.slice(0, 5).map(p => `<div class="list-row"><div class="person">${avatar(p.name || "?")}<div style="min-width:0"><b>${esc(p.name || "Student")} · ${inr(p.amount)}</b><small>${esc(p.itemName)} · UTR <span class="mono">${esc(p.utr)}</span></small></div></div><div class="acts"><button class="btn btn-ok btn-sm" data-action="approve" data-id="${p.id}">${ic("check")}Approve</button></div></div>`).join("") : `<p class="empty">${ic("check")}All payments are checked.</p>`}</div></div>
+      <div class="panel"><div class="panel-head"><h2>New enquiries</h2>${newEq.length ? `<a class="linkish" href="#/admin/enquiries">See all</a>` : ""}</div>
+        <div class="list">${newEq.length ? newEq.slice(0, 5).map(e => `<div class="list-row"><div class="person">${avatar(e.name || "?")}<div style="min-width:0"><b>${esc(e.name)}</b><small>${esc(prettyPhone(e.phone))} · ${ago(e.createdAt)}</small></div></div><div class="acts"><a class="btn btn-outline btn-sm icon-only" href="${telTo(e.phone)}" aria-label="Call ${esc(e.name)}">${ic("phone")}</a><a class="btn btn-sm wa icon-only" href="${waTo(e.phone, `Namaste ${e.name}, this is ${S.settings.name}. `)}" target="_blank" rel="noopener" aria-label="WhatsApp ${esc(e.name)}">${ic("chat")}</a></div></div>`).join("") : `<p class="empty">${ic("check")}No new enquiries.</p>`}</div></div>
+      <div class="panel"><div class="panel-head"><h2>Plans ending soon</h2><span class="muted" style="font-size:.82rem;font-weight:600">Next 10 days</span></div>
+        <div class="list">${expiring.length ? expiring.slice(0, 6).map(u => `<div class="list-row"><div class="person">${avatar(u.name || "?")}<div style="min-width:0"><b>${esc(u.name)}</b><small>ends ${fdate(untilOf(u.id))} · ${Math.max(0, Math.ceil((untilOf(u.id) - now) / DAY))} days left</small></div></div>${u.phone ? `<a class="btn btn-sm wa" href="${waTo(u.phone, `Namaste ${u.name.split(" ")[0]}, your ${S.settings.name} access ends on ${fdate(untilOf(u.id))}. Renew to keep learning: ${location.origin}`)}" target="_blank" rel="noopener">${ic("chat")}Remind</a>` : ""}</div>`).join("") : `<p class="empty">${ic("check")}No plans end in the next 10 days.</p>`}</div></div>
     </div>
-    <div class="grid-b">
-      <div class="panel"><div class="panel-head"><h2>Plans ending soon</h2><span class="muted" style="font-size:.85rem;font-weight:600">Send a renewal reminder</span></div>
-        <div class="list">${expiring.length ? expiring.slice(0, 8).map(u => `<div class="list-row"><div class="person">${avatar(u.name || "?")}<div style="min-width:0"><b>${esc(u.name)}</b><small>ends ${fdate(untilOf(u.id))} · ${Math.max(0, Math.ceil((untilOf(u.id) - now) / DAY))} days left</small></div></div>${u.phone ? `<a class="btn btn-sm wa" href="https://wa.me/91${digits(u.phone).slice(-10)}?text=${encodeURIComponent(`Namaste ${u.name.split(" ")[0]}, your ${S.settings.name} access ends on ${fdate(untilOf(u.id))}. Renew to keep learning: ${location.origin}`)}" target="_blank" rel="noopener">${ic("chat")}Remind</a>` : ""}</div>`).join("") : `<p class="empty">${ic("check")}No plans end in the next 10 days.</p>`}</div></div>
-      <div class="panel"><div class="panel-head"><h2>Most watched courses</h2><span class="muted" style="font-size:.85rem;font-weight:600">Lessons completed</span></div>
-        <div class="hbars">${watched.length ? watched.map(w => `<div class="hbar" ><div><span>${esc(w.c.title)}</span><span class="num muted">${w.n}</span></div><div class="track2"><i style="width:${Math.round(w.n / wmax * 100)}%"></i></div></div>`).join("") : `<p class="empty">No courses yet.</p>`}</div></div>
-    </div>`;
+    <div class="panel" style="margin-top:1rem"><div class="panel-head"><h2>Most watched courses</h2><span class="muted" style="font-size:.82rem;font-weight:600">Lessons completed by students</span></div>
+      <div class="hbars two">${watched.length ? watched.map(w => `<div class="hbar"><div><span>${esc(w.c.title)}</span><span class="num muted">${w.n}</span></div><div class="track2"><i style="width:${Math.round(w.n / wmax * 100)}%"></i></div></div>`).join("") : `<p class="empty">No courses yet.</p>`}</div></div>`;
 }
 const kpi = (label, icon, value, sub, style, cls = "") => `<div class="kpi ${cls}" style="${style}"><div class="k-top"><span>${label}</span><span class="kb">${ic(icon)}</span></div><b>${value}</b><small>${sub}</small></div>`;
 function barChart(months, h = 250) {
@@ -171,7 +205,7 @@ function students() {
     <div class="toolbar"><div class="seg" role="group" aria-label="Filter students">${[["all", "All"], ["active", "Active"], ["pending", "Payment waiting"], ["expired", "Expired"], ["none", "No plan"], ["blocked", "Blocked"]].map(([k, l]) => `<button data-action="stufilter" data-k="${k}" aria-pressed="${f === k}">${l}<span class="n num">${n(k)}</span></button>`).join("")}</div>
       <div class="search">${ic("search")}<input class="input" type="search" id="srch-stu" data-search="stu" placeholder="Search name, mobile, email, city" value="${esc(ui.stuSearch)}" aria-label="Search students"></div></div>
     ${list.length ? `<div class="table-wrap"><table><thead><tr><th>Student</th><th>Contact</th><th>Joined</th><th>Status</th><th>Access till</th><th>Progress</th><th class="r"></th></tr></thead><tbody>
-    ${list.map(u => { const st = stuStatus(u.id), t = untilOf(u.id), done = Object.values((S.adm.progress[u.id] || {}).done || {}).reduce((a, x) => a + Object.keys(x).length, 0); return `<tr><td><a class="person" href="#/admin/student/${esc(u.id)}" style="color:inherit;text-decoration:none">${avatar(u.name || "?")}<div><b>${esc(u.name)}</b><span class="sub">${esc(u.city || "")}</span></div></a></td><td class="num">${esc(prettyPhone(u.phone))}<span class="sub">${esc(u.email)}${u.emailVerified ? ` <span class="chip ok" title="Email verified">${ic("check")}verified</span>` : ""}</span></td><td class="num">${fdate(u.createdAt)}</td><td><span class="chip dot ${st.cls}">${st.label}</span></td><td class="num">${t ? (t > 4e12 ? "Lifetime" : fdate(t)) : "—"}</td><td style="min-width:120px"><span class="num" style="font-size:.85rem;font-weight:700">${done} lessons</span><span class="progress"><i style="width:${Math.min(100, Math.round(done / totalL * 100))}%"></i></span></td><td class="r"><a class="btn btn-ghost btn-sm" href="#/admin/student/${esc(u.id)}">Manage</a></td></tr>`; }).join("")}
+    ${list.map(u => { const st = stuStatus(u.id), t = untilOf(u.id), done = Object.values((S.adm.progress[u.id] || {}).done || {}).reduce((a, x) => a + Object.keys(x).length, 0); return `<tr><td><a class="person" href="#/admin/student/${esc(u.id)}" style="color:inherit;text-decoration:none">${avatar(u.name || "?")}<div><b>${esc(u.name)}</b><span class="sub">${esc(u.city || "")}</span></div></a></td><td class="num">${esc(prettyPhone(u.phone))}<span class="sub">${esc(u.email)}${u.emailVerified ? ` <span class="chip ok" title="Email verified">${ic("check")}verified</span>` : ""}</span></td><td class="num">${fdate(u.createdAt)}</td><td><span class="chip dot ${st.cls}">${st.label}</span></td><td class="num">${t ? (t > 4e12 ? "Lifetime" : fdate(t)) : "—"}</td><td style="min-width:120px"><span class="num" style="font-size:.85rem;font-weight:700">${done} lessons</span><span class="progress"><i style="width:${Math.min(100, Math.round(done / totalL * 100))}%"></i></span></td><td class="r"><div class="acts">${u.phone ? `<a class="btn btn-outline btn-sm icon-only" href="${telTo(u.phone)}" aria-label="Call ${esc(u.name)}">${ic("phone")}</a><a class="btn btn-sm wa icon-only" href="${waTo(u.phone)}" target="_blank" rel="noopener" aria-label="WhatsApp ${esc(u.name)}">${ic("chat")}</a>` : ""}<a class="btn btn-ghost btn-sm" href="#/admin/student/${esc(u.id)}">Manage</a></div></td></tr>`; }).join("")}
     </tbody></table></div>` : `<div class="panel"><p class="empty">No students match.</p></div>`}`;
 }
 actions.stufilter = b => { ui.stuFilter = b.dataset.k; go(location.hash); };
@@ -454,7 +488,7 @@ actions["export-payments"] = b => {
 function enquiries() {
   const list = S.adm.enquiries;
   return top("Enquiries", "Messages from the website's contact form") + (list.length ? `<div class="panel">${list.map(e => `<div class="eq-card">${avatar(e.name || "?")}<div style="min-width:0"><b>${esc(e.name)}</b> <span class="chip dot ${e.status === "new" ? "wait" : "ok"}" style="margin-left:.3rem">${e.status === "new" ? "New" : "Contacted"}</span><div class="muted num" style="font-size:.85rem;font-weight:600">${esc(prettyPhone(e.phone))} · ${ftime(e.createdAt)}</div>${e.msg ? `<div class="msg">${esc(e.msg)}</div>` : ""}</div>
-      <div class="acts"><a class="btn btn-sm wa" href="https://wa.me/91${digits(e.phone).slice(-10)}?text=${encodeURIComponent(`Namaste ${e.name}, this is ${S.settings.name}. `)}" target="_blank" rel="noopener">${ic("chat")}WhatsApp</a>${e.status === "new" ? `<button class="btn btn-ghost btn-sm" data-action="eq-done" data-id="${e.id}">${ic("check")}Mark contacted</button>` : ""}<button class="btn btn-bad btn-sm" data-action="eq-del" data-id="${e.id}" aria-label="Delete enquiry">${ic("trash")}</button></div></div>`).join("")}</div>`
+      <div class="acts"><a class="btn btn-outline btn-sm" href="${telTo(e.phone)}">${ic("phone")}Call</a><a class="btn btn-sm wa" href="${waTo(e.phone, `Namaste ${e.name}, this is ${S.settings.name}. `)}" target="_blank" rel="noopener">${ic("chat")}WhatsApp</a>${e.status === "new" ? `<button class="btn btn-ghost btn-sm" data-action="eq-done" data-id="${e.id}">${ic("check")}Mark contacted</button>` : ""}<button class="btn btn-bad btn-sm" data-action="eq-del" data-id="${e.id}" aria-label="Delete enquiry">${ic("trash")}</button></div></div>`).join("")}</div>`
     : `<div class="empty-state">${ic("chat")}<b>No enquiries yet</b><p>Messages from the website's contact form show up here.</p></div>`);
 }
 actions["eq-done"] = async b => { await setEnquiry(b.dataset.id, "contacted"); toast("Marked as contacted."); };
@@ -569,6 +603,7 @@ forms["admin-pass"] = async f => {
 };
 
 export const searches = {
+  g: el => { ui.gq = el.value; },
   pay: el => { ui.paySearch = el.value; },
   stu: el => { ui.stuSearch = el.value; }
 };
