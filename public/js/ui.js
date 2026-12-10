@@ -59,7 +59,7 @@ export const ICON = {
 };
 export const ic = (n, cls = "") => `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n] || ""}</svg>`;
 
-const AVATAR_COLOURS = ["#E8501A", "#3A2DB5", "#08745A", "#A0143C", "#9640DE", "#1D4ED8"];
+const AVATAR_COLOURS = ["#C2410C", "#3A2DB5", "#08745A", "#A0143C", "#7E33C9", "#1D4ED8"]; // all 4.5:1+ with white text
 export function avatar(name) {
   let h = 0; for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) | 0;
   const ini = name.split(/\s+/).map(w => w[0] || "").join("").slice(0, 2).toUpperCase();

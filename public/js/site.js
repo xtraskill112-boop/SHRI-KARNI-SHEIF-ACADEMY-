@@ -67,13 +67,13 @@ export function footer() {
       <div class="foot-brand"><a class="brand" href="#/">${logoHTML(s.logo)}<span class="brand-name"><b>${esc(shortName())}</b><small>${shortName() !== s.name ? "Chef Academy" : ""}</small></span></a>
         <p>${esc(s.tagline)}. Video lessons with a recipe card for every dish.</p>
         <div class="foot-cta"><a class="btn btn-light btn-sm" href="tel:${esc(digits(s.phone))}">${ic("phone")}${esc(prettyPhone(s.phone))}</a><a class="btn btn-wa btn-sm" href="${waLink()}" target="_blank" rel="noopener">${ic("chat")}WhatsApp</a></div></div>
-      <div><h4>Courses</h4>${S.courses.slice(0, 6).map(c => `<a href="#/course/${esc(c.id)}">${esc(c.title)}</a>`).join("") || `<a href="#/" data-then="courses">All courses</a>`}</div>
-      <div><h4>Academy</h4><a href="#/" data-then="fees">Pricing</a><a href="#/" data-then="how">How it works</a><a href="#/" data-then="about">About us</a><a href="#/" data-then="faq">FAQ</a><a href="#/" data-then="contact">Contact</a></div>
-      <div><h4>Students</h4><a href="#/register">Create account</a><a href="#/login">Log in</a><a href="#/dashboard">My classes</a><a href="#/payments">Payment history</a>${social.map(([n, l]) => `<a href="${esc(l)}" target="_blank" rel="noopener">${n}</a>`).join("")}</div>
+      <div><h2 class="foot-h">Courses</h2>${S.courses.slice(0, 6).map(c => `<a href="#/course/${esc(c.id)}">${esc(c.title)}</a>`).join("") || `<a href="#/" data-then="courses">All courses</a>`}</div>
+      <div><h2 class="foot-h">Academy</h2><a href="#/" data-then="fees">Pricing</a><a href="#/" data-then="how">How it works</a><a href="#/" data-then="about">About us</a><a href="#/" data-then="faq">FAQ</a><a href="#/" data-then="contact">Contact</a></div>
+      <div><h2 class="foot-h">Students</h2><a href="#/register">Create account</a><a href="#/login">Log in</a><a href="#/dashboard">My classes</a><a href="#/payments">Payment history</a>${social.map(([n, l]) => `<a href="${esc(l)}" target="_blank" rel="noopener">${n}</a>`).join("")}</div>
     </div>
     <div class="foot-bottom"><span>© ${new Date().getFullYear()} ${esc(s.name)}. All rights reserved.</span><span>${ic("clock")} ${esc(s.timings)} · <a href="#/admin">Staff login</a></span></div>
-  </div></footer>
-  <a class="wa-float ${S.user ? "lifted" : ""}" href="${waLink(`Namaste, I would like to know about the cooking classes at ${s.name}.`)}" target="_blank" rel="noopener" aria-label="Chat with the academy on WhatsApp">${ic("chat")}</a>
+  </div>
+  <a class="wa-float ${S.user ? "lifted" : ""}" href="${waLink(`Namaste, I would like to know about the cooking classes at ${s.name}.`)}" target="_blank" rel="noopener" aria-label="Chat with the academy on WhatsApp">${ic("chat")}</a></footer>
   ${tabbar()}`;
 }
 export const page = body => header() + `<main id="main" tabindex="-1" class="${S.user ? "has-tabbar" : ""}">${body}</main>` + footer();
@@ -296,7 +296,7 @@ export function viewCourse(id) {
       <div class="pills"><span>${ic("video")}${lessonCount(c.lessons.length)}</span><span>${ic("clock")}${hrs(totalMinutes(c))}</span><span>${ic("award")}${esc(c.level || "All levels")}</span><span>${ic("note")}Recipe cards</span></div>
       ${c.sample ? `<p class="sample-note">${ic("info")}Sample course content. The academy will replace it with its own classes.</p>` : ""}
     </div>
-    <aside class="buy-card">
+    <section class="buy-card" aria-label="Enrol in this course">
       <div class="buy-cover poster-sm">${cover(c)}${freeLesson && !open ? `<a class="buy-play" href="#/learn/${esc(c.id)}/${esc(freeLesson.id)}">${ic("play")}<span>Watch free preview</span></a>` : ""}</div>
       <div class="buy-body">${open ? `
         <span class="access-pill">${ic("check")}${c.isFree ? "Free course" : until && until < 4e12 ? `Unlocked until ${fdate(until)}` : "Unlocked"}</span>
@@ -309,7 +309,7 @@ export function viewCourse(id) {
         <div class="includes"><b>This course includes</b><ul>
           <li>${ic("video")}${lessonCount(c.lessons.length)} · ${hrs(totalMinutes(c))}</li><li>${ic("note")}Recipe card with every lesson</li><li>${ic("mobile")}Watch on phone or laptop</li>${S.settings.certificates !== false ? `<li>${ic("award")}Certificate of completion</li>` : ""}</ul></div>
       </div>
-    </aside>
+    </section>
   </div></section>
   <div class="wrap course-body">
     ${c.lessons.length ? `<section class="learn-box" aria-labelledby="wyl"><h2 id="wyl">What you'll learn</h2><ul>${c.lessons.map(l => `<li>${ic("check")}<span>${esc(l.t)}</span></li>`).join("")}</ul></section>` : ""}

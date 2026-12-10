@@ -13,3 +13,4 @@ functions/.secret.local
 .wrangler/
 otp-worker/secrets.json
 otp-worker/deploy.log
+__pycache__/

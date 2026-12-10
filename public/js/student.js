@@ -32,10 +32,10 @@ export function viewDashboard() {
   const hour = new Date().getHours();
   const greet = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   const resume = lastCourse && lastLesson && canOpenLesson(lastCourse, lastLesson);
-  const tile = (icon, label, value, cls = "") => `<div class="stat ${cls}"><span class="stat-ic">${ic(icon)}</span><dt>${label}</dt><dd>${value}</dd></div>`;
+  const tile = (icon, label, value, cls = "") => `<li class="stat ${cls}"><span class="stat-ic">${ic(icon)}</span><b class="sv">${value}</b><span class="sl">${label}</span></li>`;
   return page(`<section class="desk-head"><div class="wrap desk-grid">
       <div class="desk-hello"><span class="eyebrow">${greet}</span><h1>Namaste, ${firstName}</h1><p>${open.length ? "Pick up where you left off, or start something new." : "Watch a free lesson, or join a plan to open every course."}</p>
-        <dl class="stat-row">${tile("trend", "Overall progress", `${pct}%`, "s1")}${tile("check", "Lessons done", `${doneLessons}<small>/${totalLessons}</small>`, "s2")}${tile("book", "Courses open", open.length, "s3")}${access.allUntil ? tile("cal", "Days left", daysLeft, "s4") : tile("award", "Certificates", finished.length, "s4")}</dl></div>
+        <ul class="stat-row" aria-label="Your progress">${tile("trend", "Overall progress", `${pct}%`, "s1")}${tile("check", "Lessons done", `${doneLessons}<small>/${totalLessons}</small>`, "s2")}${tile("book", "Courses open", open.length, "s3")}${access.allUntil ? tile("cal", "Days left", daysLeft, "s4") : tile("award", "Certificates", finished.length, "s4")}</dl></div>
       <div class="pass" aria-label="Your access"><div class="top"><small>Membership</small><span class="state ${!access.blocked && until ? "" : "off"}">${access.blocked ? "Paused" : until ? "Active" : "No plan yet"}</span></div>
         <div class="who">${esc(fullName)}<small>ID SKCA-${S.user.uid.slice(0, 6).toUpperCase()}</small></div>
         <div class="row"><div><span>Includes</span><b>${access.allUntil ? "All courses" : Object.keys(access.courses).length ? `${Object.keys(access.courses).length} course${Object.keys(access.courses).length > 1 ? "s" : ""}` : "Free lessons"}</b></div><div><span>Valid until</span><b>${until ? (until > 4e12 ? "No end date" : fdate(until)) : "—"}</b></div></div>
@@ -80,7 +80,7 @@ export function viewLearn(cid, lid) {
     <div class="learn">
       <div class="learn-main">
         <div id="player-slot" data-keep="${keep}" data-cid="${esc(c.id)}" data-lid="${esc(lesson.id)}">${allowed ? `<div class="vplayer"><div class="no-video"><div class="spinner" role="status" aria-label="Loading video"></div></div></div>` : lockedPlayer(c)}</div>
-        <div class="lesson-title"><div><span class="hi">${esc(c.hi || "")}</span><h2>${esc(lesson.t)}</h2><span class="muted num">Lesson ${i + 1} of ${c.lessons.length} · ${lesson.dur || 0} min</span></div>
+        <div class="lesson-title"><div><span class="hi">${esc(c.hi || "")}</span><h1>${esc(lesson.t)}</h1><span class="muted num">Lesson ${i + 1} of ${c.lessons.length} · ${lesson.dur || 0} min</span></div>
           <div class="lesson-actions">${allowed && S.user ? (done[lesson.id] ? `<span class="chip dot ok">Completed</span>` : `<button class="btn btn-ok btn-sm" data-action="done" data-cid="${esc(c.id)}" data-lid="${esc(lesson.id)}">${ic("check")}Mark as complete</button>`) : ""}
             ${prev ? `<a class="btn btn-ghost btn-sm" href="#/learn/${esc(c.id)}/${esc(prev.id)}">${ic("back")}Previous</a>` : ""}${next ? `<a class="btn btn-ghost btn-sm" href="#/learn/${esc(c.id)}/${esc(next.id)}">Next${ic("arrow")}</a>` : ""}</div></div>
         ${allowed && !S.user ? `<div class="notice info" style="margin-top:0"><p>${ic("user")}Create a free account to keep track of the lessons you finish.</p><a class="btn btn-primary btn-sm" href="#/register?next=${encodeURIComponent(`learn/${c.id}/${lesson.id}`)}">Create account</a></div>` : ""}
@@ -126,10 +126,10 @@ export async function hydrateLesson() {
 function recipeCard(ct) {
   const ing = ct.ing || [], steps = ct.steps || [];
   if (!ct.dish && !ing.length && !steps.length && !ct.notes) return "";
-  return `<section class="card recipe" aria-label="Recipe card"><div class="recipe-top"><span class="eyebrow">Recipe card</span><h3>${esc(ct.dish || "Lesson notes")}</h3>${ct.serves ? `<p class="serves">${esc(ct.serves)}</p>` : ""}</div>
-    <div class="recipe-body">${ing.length ? `<div><h4>Ingredients</h4><ul class="ing">${ing.map(x => `<li><b>${esc(x.q || "As needed")}</b><span>${esc(x.n)}</span></li>`).join("")}</ul></div>` : ""}
-    ${steps.length ? `<div><h4>Method</h4><ol class="method">${steps.map(s => `<li>${esc(s)}</li>`).join("")}</ol></div>` : ""}
-    ${ct.notes ? `<div><h4>Notes</h4><p style="white-space:pre-line;color:var(--ink-2);margin-top:.5rem">${esc(ct.notes)}</p></div>` : ""}</div></section>`;
+  return `<section class="card recipe" aria-label="Recipe card"><div class="recipe-top"><span class="eyebrow">Recipe card</span><h2>${esc(ct.dish || "Lesson notes")}</h2>${ct.serves ? `<p class="serves">${esc(ct.serves)}</p>` : ""}</div>
+    <div class="recipe-body">${ing.length ? `<div><h3>Ingredients</h3><ul class="ing">${ing.map(x => `<li><b>${esc(x.q || "As needed")}</b><span>${esc(x.n)}</span></li>`).join("")}</ul></div>` : ""}
+    ${steps.length ? `<div><h3>Method</h3><ol class="method">${steps.map(s => `<li>${esc(s)}</li>`).join("")}</ol></div>` : ""}
+    ${ct.notes ? `<div><h3>Notes</h3><p style="white-space:pre-line;color:var(--ink-2);margin-top:.5rem">${esc(ct.notes)}</p></div>` : ""}</div></section>`;
 }
 actions.done = async b => {
   const { cid, lid } = b.dataset;
@@ -150,7 +150,7 @@ actions.done = async b => {
 export function viewPayments() {
   if (!S.user) return needLogin("payments");
   const list = S.myPayments.filter(p => p.status !== "created");
-  return accountPage("payments", "Payments", list.length ? `<div class="table-wrap"><table><thead><tr><th scope="col">Date</th><th scope="col">For</th><th scope="col" class="r">Amount</th><th scope="col">Method</th><th scope="col">Reference</th><th scope="col">Status</th></tr></thead><tbody>
+  return accountPage("payments", "Payments", list.length ? `<div class="table-wrap" tabindex="0" role="region" aria-label="Payment history"><table><thead><tr><th scope="col">Date</th><th scope="col">For</th><th scope="col" class="r">Amount</th><th scope="col">Method</th><th scope="col">Reference</th><th scope="col">Status</th></tr></thead><tbody>
       ${list.map(p => `<tr><td class="num">${ftime(p.createdAt)}</td><td>${esc(p.itemName)}${p.note ? `<span class="sub">${esc(p.note)}</span>` : ""}</td><td class="r num">${inr(p.amount)}</td><td>${METHOD[p.method] || esc(p.method || "")}</td><td class="mono">${esc(p.utr || p.razorpay?.paymentId || "—")}</td><td>${payChip(p)}</td></tr>`).join("")}
     </tbody></table></div>` : emptyBox("rupee", "No payments yet", "Your payments will be listed here after you join a plan.", `<a class="btn btn-primary" href="#/" data-then="fees">See fees</a>`));
 }
