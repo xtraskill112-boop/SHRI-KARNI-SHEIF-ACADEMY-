@@ -124,6 +124,8 @@ jobs:
           SENDER_NAME: ${{ vars.BREVO_SENDER_NAME || 'Shri Karni Chef Academy' }}
           SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           EXTRA_ORIGINS: ${{ vars.SITE_ORIGINS }}
+          OMNI_API_KEY: ${{ secrets.OMNI_API_KEY }}
+          OMNI_AGENT_ID: ${{ vars.OMNI_AGENT_ID || '292164' }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
             echo "::notice::Email OTP is off. To switch it on add CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, BREVO_API_KEY and BREVO_SENDER_EMAIL (docs/EMAIL-OTP.md)."; exit 0; fi
@@ -138,11 +140,14 @@ jobs:
           ORIGINS="https://$PROJECT_ID.web.app,https://$PROJECT_ID.firebaseapp.com${EXTRA_ORIGINS:+,$EXTRA_ORIGINS}"
           sed -i -e "s/__KV_ID__/$KV_ID/" -e "s/^FIREBASE_PROJECT_ID = .*/FIREBASE_PROJECT_ID = \"$PROJECT_ID\"/" \
                  -e "s|^ALLOWED_ORIGINS = .*|ALLOWED_ORIGINS = \"$ORIGINS\"|" -e "s|^SENDER_NAME = .*|SENDER_NAME = \"$SENDER_NAME\"|" \
-                 -e "s|^LOGO_URL = .*|LOGO_URL = \"https://$PROJECT_ID.web.app/img/logo-mark-128.png\"|" wrangler.toml
+                 -e "s|^LOGO_URL = .*|LOGO_URL = \"https://$PROJECT_ID.web.app/img/logo-mark-128.png\"|" \
+                 -e "s|^SITE_URL = .*|SITE_URL = \"https://$PROJECT_ID.web.app\"|" \
+                 -e "s|^OMNI_AGENT_ID = .*|OMNI_AGENT_ID = \"$OMNI_AGENT_ID\"|" wrangler.toml
           npx wrangler deploy 2>&1 | tee deploy.log
           URL="$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' deploy.log | head -1)"
           [ -n "$URL" ] || { echo "::error::No workers.dev address yet. In the Cloudflare dashboard open Workers & Pages once (it creates your workers.dev subdomain), then run this again."; exit 1; }
-          node -e 'require("fs").writeFileSync("secrets.json", JSON.stringify({ BREVO_API_KEY: process.env.BREVO_API_KEY, SENDER_EMAIL: process.env.SENDER_EMAIL, GOOGLE_SA: process.env.SA }))'
+          node -e 'const e = process.env, s = { BREVO_API_KEY: e.BREVO_API_KEY, SENDER_EMAIL: e.SENDER_EMAIL, GOOGLE_SA: e.SA }; if (e.OMNI_API_KEY) s.OMNI_API_KEY = e.OMNI_API_KEY; require("fs").writeFileSync("secrets.json", JSON.stringify(s))'
+          if [ -n "$OMNI_API_KEY" ]; then echo "CALLBACK=1" >> "$GITHUB_ENV"; echo "Automatic call-back is ON (OmniDimension agent $OMNI_AGENT_ID)."; else echo "::notice::Automatic call-back is off: add the OMNI_API_KEY secret to switch it on."; fi
           npx wrangler secret bulk secrets.json; rm -f secrets.json
           sleep 5; curl -sf "$URL/" >/dev/null && echo "Email OTP server is live: $URL"
           echo "OTP_URL=$URL" >> "$GITHUB_ENV"
@@ -158,6 +163,7 @@ jobs:
             ref.get().then(s => {
               const d = { storage: process.env.STORAGE === "1" };
               if (otp) { d.otpUrl = otp; if (s.get("otpOn") === undefined) d.otpOn = true; }
+              d.callbackReady = !!otp && process.env.CALLBACK === "1";
               return ref.set(d, { merge: true }).then(() => console.log(d));
             }).then(() => process.exit(0), e => { console.error(e.message); process.exit(1); });'
 

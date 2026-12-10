@@ -124,6 +124,7 @@ document.addEventListener("input", e => {
   const el = e.target;
   if (el.dataset.search) { adm.searches[el.dataset.search]?.(el); render(); }
   if (el.dataset.filter === "courses") { ui.q = el.value; render(); }
+  if (el.dataset.vcheck) adm.vcheck(el);
   if (el.name === "utr") el.value = el.value.replace(/\D/g, "").slice(0, 12);
 });
 document.addEventListener("toggle", e => {

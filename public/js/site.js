@@ -1,5 +1,5 @@
 // Public website: header, footer, home, course page, sign-in pages, checkout.
-import { S, canOpenCourse, canOpenLesson, accessOf, courseProgress, needsEmailOtp, sendEmailOtp, verifyEmailOtp, register, login, googleLogin, resetPassword, logout, sendEnquiry, submitUpiPayment, gatewayStatus, createOrder, verifyPayment, friendly } from "./data.js";
+import { S, canOpenCourse, canOpenLesson, accessOf, courseProgress, needsEmailOtp, sendEmailOtp, verifyEmailOtp, register, login, googleLogin, resetPassword, logout, sendEnquiry, submitUpiPayment, callbackEnabled, requestCallback, gatewayStatus, createOrder, verifyPayment, friendly } from "./data.js";
 import { esc, inr, fdate, digits, prettyPhone, hrs, totalMinutes, ic, avatar, cover, dishSVG, courseTheme, CATEGORIES, logoHTML, toast, qrSVG, smooth } from "./ui.js";
 
 export const go = h => { if (location.hash !== h) location.hash = h; else window.dispatchEvent(new HashChangeEvent("hashchange")); };
@@ -168,12 +168,13 @@ export function viewHome(ui) {
       <ul><li>${ic("phone")}<a href="tel:${esc(digits(s.phone))}">${esc(prettyPhone(s.phone))}</a></li><li>${ic("chat")}<a href="${waLink()}" target="_blank" rel="noopener">Message on WhatsApp</a></li><li>${ic("clock")}${esc(s.timings)}</li>${s.address ? `<li>${ic("pin")}<span>${esc(s.address)}${s.mapLink ? ` · <a href="${esc(s.mapLink)}" target="_blank" rel="noopener">Map</a>` : ""}</span></li>` : ""}${s.email ? `<li>${ic("note")}<a href="mailto:${esc(s.email)}">${esc(s.email)}</a></li>` : ""}</ul>
     </div>
     <form class="book-card form" data-form="enquiry" novalidate aria-labelledby="enq-title">
-      <div class="bc-head"><h3 id="enq-title">Book a free call back</h3><p>Usually answered the same working day.</p></div>
+      <div class="bc-head"><h3 id="enq-title">${callbackEnabled() ? "Get a call in 1 minute" : "Book a free call back"}</h3><p>${callbackEnabled() ? "Fill in your details and the academy's assistant will call you right away." : "Usually answered the same working day."}</p></div>
       <div class="field"><label for="eq-name">Your name</label><input class="input" id="eq-name" name="name" autocomplete="name" required maxlength="80" placeholder="Enter your name"></div>
       <div class="field"><label for="eq-phone">Mobile number</label><div class="phone-in"><span>+91</span><input class="input" id="eq-phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel" required placeholder="10-digit mobile number"></div></div>
       <div class="field"><label for="eq-msg">Which course interests you? <span class="muted">(optional)</span></label><textarea class="textarea" id="eq-msg" name="msg" maxlength="1000" placeholder="For example, baking or Rajasthani food"></textarea></div>
       <p class="form-msg bad" data-err role="alert" hidden></p>
-      <button class="btn btn-brand btn-lg btn-block" type="submit">Request a call back</button>
+      <button class="btn btn-brand btn-lg btn-block" type="submit">${callbackEnabled() ? `${ic("phone")}Call me now` : "Request a call back"}</button>
+      ${callbackEnabled() ? `<p class="consent">${ic("info")}By submitting, you agree to get a call on this number from the academy's AI call assistant (9 am to 9 pm).</p>` : ""}
     </form>
   </div></section>
 
@@ -503,7 +504,12 @@ forms.enquiry = async f => {
   if (!val(f, "name")) return invalid(f, "name", "Please enter your name.");
   if (digits(val(f, "phone")).length < 10) return invalid(f, "phone", "Please enter a 10-digit mobile number so the academy can call you back.");
   busy(f, true);
-  try { await sendEnquiry({ name: val(f, "name"), phone: val(f, "phone"), msg: val(f, "msg") }); f.reset(); setErr(f, "Thank you. The academy will call you back.", "ok"); }
+  try {
+    const id = await sendEnquiry({ name: val(f, "name"), phone: val(f, "phone"), msg: val(f, "msg") });
+    let msg = "Thank you. The academy will call you back.";
+    if (callbackEnabled()) { setErr(f, "Connecting your call…", "ok"); const r = await requestCallback(id); if (r.message) msg = r.message; }
+    f.reset(); setErr(f, msg, "ok");
+  }
   catch (e) { setErr(f, friendly(e)); } finally { busy(f, false); }
 };
 forms.login = async f => {

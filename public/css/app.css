@@ -1114,3 +1114,12 @@ td .acts{flex-wrap:nowrap}
   .qa b{font-size:.8rem}
   .gsearch .input{font-size:.95rem}
 }
+.consent{display:flex;gap:.45rem;align-items:flex-start;font-size:.78rem;color:var(--muted);line-height:1.45}
+.consent .ic{flex:none;margin-top:.15em}
+.vcheck{font-size:.84rem;font-weight:600}
+.vcheck span{display:flex;gap:.4rem;align-items:flex-start}
+.vcheck .ic{flex:none;margin-top:.15em}
+.vcheck .ok{color:var(--ok)}.vcheck .bad{color:var(--bad)}
+.vhelp{background:var(--tint);border:1px solid var(--line);border-radius:10px;padding:.6rem .8rem;font-size:.88rem}
+.vhelp summary{cursor:pointer;font-weight:700;display:flex;gap:.4rem;align-items:center;color:var(--accent-ink)}
+.vhelp ol{margin:.6rem 0 .4rem;padding-left:1.2rem;display:grid;gap:.35rem;color:var(--ink-2)}

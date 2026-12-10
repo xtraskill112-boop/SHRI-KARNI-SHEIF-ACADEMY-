@@ -81,3 +81,7 @@ Firebase console → **Hosting → Add custom domain** → jo DNS records bataye
 ## Email OTP (6-digit code)
 
 Step-by-step: [EMAIL-OTP.md](EMAIL-OTP.md)
+
+## Automatic call-back
+
+Step-by-step: [AUTO-CALLBACK.md](AUTO-CALLBACK.md)

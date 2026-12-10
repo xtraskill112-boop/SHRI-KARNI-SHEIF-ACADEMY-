@@ -9,6 +9,11 @@ FIREBASE_PROJECT_ID = "demo-skca"
 ALLOWED_ORIGINS = "http://localhost:5050,http://127.0.0.1:5050"
 SENDER_NAME = "Shri Karni Chef Academy"
 LOGO_URL = ""
+SITE_URL = ""
+OMNI_AGENT_ID = ""
+CALLBACK_DAILY_LIMIT = "20"
+CALL_FROM_HOUR = "9"
+CALL_TO_HOUR = "21"
 
 [[kv_namespaces]]
 binding = "OTP"

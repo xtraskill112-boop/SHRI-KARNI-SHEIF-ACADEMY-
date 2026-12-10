@@ -1,4 +1,6 @@
-// Email OTP server for Shri Karni Chef Academy (Cloudflare Worker, free plan).
+// Email OTP + automatic call-back server for Shri Karni Chef Academy (Cloudflare Worker, free plan).
+//
+// POST /callback {enquiryId}                                       → an OmniDimension voice agent calls the visitor back
 //
 // POST /send    Authorization: Bearer <Firebase ID token>        → emails a 6-digit code to the signed-in user's email
 // POST /verify  Authorization: Bearer <Firebase ID token> {code} → checks it and marks the email verified in Firebase Auth
@@ -23,8 +25,9 @@ export default {
       if (url.pathname === "/" && req.method === "GET") return reply(200, { ok: true, service: "email-otp" });
       if (url.pathname === "/__test/last" && env.MAIL_MODE === "log" && env.AUTH_EMULATOR_HOST) // local tests only
         return reply(200, { code: await env.OTP.get("last:" + url.searchParams.get("uid")) });
-      if (req.method !== "POST" || !["/send", "/verify"].includes(url.pathname)) return reply(404, { error: "not-found" });
+      if (req.method !== "POST" || !["/send", "/verify", "/callback"].includes(url.pathname)) return reply(404, { error: "not-found" });
       if (!cors["access-control-allow-origin"]) return reply(403, { error: "origin-not-allowed" });
+      if (url.pathname === "/callback") return reply(...await callback(req, env));
 
       const user = await verifyIdToken((req.headers.get("authorization") || "").replace(/^Bearer\s+/i, ""), env);
       if (!user) return reply(401, { error: "sign-in-required", message: "Please log in again." });
@@ -167,4 +170,85 @@ async function sendEmail(to, code, env, uid) {
       htmlContent: html, textContent: `Your ${name} verification code is ${code}. It expires in 5 minutes. Do not share it with anyone.` })
   });
   if (!r.ok) throw new Error("Brevo " + r.status + " " + await r.text());
+}
+
+/* ---------- automatic call-back (OmniDimension) ---------- */
+// The visitor saves an enquiry (name + mobile) in Firestore from the website, then asks for the call here with its id.
+// Guards: the enquiry must exist, be under 10 minutes old and not called yet; one call per number per 6 hours,
+// 3 per IP a day, a daily cap for the whole site, and calls only between 9 am and 9 pm India time.
+const FS = (pid, env) => `${env && env.FIRESTORE_EMULATOR_HOST ? "http://" + env.FIRESTORE_EMULATOR_HOST : "https://firestore.googleapis.com"}/v1/projects/${pid}/databases/(default)/documents`;
+const fsAuth = async env => env.FIRESTORE_EMULATOR_HOST ? "Bearer owner" : "Bearer " + await googleAccessToken(env);
+const fsVal = v => v == null ? null : "stringValue" in v ? v.stringValue : "integerValue" in v ? Number(v.integerValue) : "doubleValue" in v ? v.doubleValue : "booleanValue" in v ? v.booleanValue
+  : "arrayValue" in v ? (v.arrayValue.values || []).map(fsVal) : "mapValue" in v ? fsObj(v.mapValue.fields || {}) : null;
+const fsObj = f => Object.fromEntries(Object.entries(f || {}).map(([k, v]) => [k, fsVal(v)]));
+async function fsGet(path, env, auth) {
+  const r = await fetch(`${FS(env.FIREBASE_PROJECT_ID, env)}/${path}`, auth ? { headers: { authorization: await fsAuth(env) } } : {});
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error("firestore " + r.status + " " + await r.text());
+  return fsObj((await r.json()).fields);
+}
+async function fsList(path, env) {
+  const r = await fetch(`${FS(env.FIREBASE_PROJECT_ID, env)}/${path}?pageSize=50`, { headers: { authorization: await fsAuth(env) } });
+  return r.ok ? ((await r.json()).documents || []).map(d => fsObj(d.fields)) : [];
+}
+async function fsPatch(path, data, env) {
+  const fields = Object.fromEntries(Object.entries(data).map(([k, v]) => [k, typeof v === "number" ? { integerValue: String(Math.round(v)) } : typeof v === "boolean" ? { booleanValue: v } : { stringValue: String(v) }]));
+  const mask = Object.keys(data).map(k => "updateMask.fieldPaths=" + encodeURIComponent(k)).join("&");
+  const r = await fetch(`${FS(env.FIREBASE_PROJECT_ID, env)}/${path}?${mask}`, { method: "PATCH", headers: { authorization: await fsAuth(env), "content-type": "application/json" }, body: JSON.stringify({ fields }) });
+  if (!r.ok) console.log("fsPatch", r.status, await r.text());
+}
+const istParts = (t = Date.now()) => { const d = new Date(t + 5.5 * 3600e3); return { day: d.toISOString().slice(0, 10), hour: d.getUTCHours() }; };
+const inr = n => "Rs " + Number(n || 0).toLocaleString("en-IN");
+
+async function callback(req, env) {
+  if (!env.OMNI_API_KEY || !env.OMNI_AGENT_ID) return [503, { error: "callback-off", message: "Automatic call-back is not set up yet. The academy will call you." }];
+  const body = await req.json().catch(() => ({}));
+  const id = String(body.enquiryId || "");
+  if (!/^[A-Za-z0-9]{10,40}$/.test(id)) return [400, { error: "bad-request" }];
+  const site = (await fsGet("settings/site", env)) || {};
+  if (site.callbackOn === false) return [200, { queued: false, reason: "off", message: "Thank you. The academy will call you back." }];
+  const enq = await fsGet("enquiries/" + id, env, true);
+  if (!enq) return [404, { error: "not-found" }];
+  if (enq.autoCall) return [200, { queued: false, reason: "already", message: "We are already calling you." }];
+  if (Date.now() - Number(enq.createdAt || 0) > 10 * 60e3) return [400, { error: "too-old" }];
+  const phone = String(enq.phone || "").replace(/\D/g, "").slice(-10);
+  if (!/^[6-9]\d{9}$/.test(phone)) { await fsPatch("enquiries/" + id, { autoCall: "skipped: not an Indian mobile number" }, env); return [400, { error: "bad-phone", message: "Please enter a 10-digit Indian mobile number." }]; }
+
+  const { day, hour } = istParts(), start = Number(env.CALL_FROM_HOUR || 9), end = Number(env.CALL_TO_HOUR || 21);
+  if (hour < start || hour >= end) { await fsPatch("enquiries/" + id, { autoCall: "after hours: call manually" }, env); return [200, { queued: false, reason: "after-hours", message: `Thank you. The academy calls between ${start} am and ${end - 12} pm, so you will get a call in the morning.` }]; }
+  const ip = req.headers.get("cf-connecting-ip") || "unknown";
+  const kPhone = "cbp:" + phone, kIp = `cbi:${day}:${ip}`, kDay = "cbd:" + day;
+  if (await env.OTP.get(kPhone)) { await fsPatch("enquiries/" + id, { autoCall: "skipped: called in the last 6 hours" }, env); return [200, { queued: false, reason: "recent", message: "We called this number a short while ago. The academy will reach you soon." }]; }
+  const ipCount = Number(await env.OTP.get(kIp) || 0), dayCount = Number(await env.OTP.get(kDay) || 0), cap = Number(env.CALLBACK_DAILY_LIMIT || 20);
+  if (ipCount >= 3 || dayCount >= cap) { await fsPatch("enquiries/" + id, { autoCall: "skipped: daily limit reached" }, env); return [200, { queued: false, reason: "limit", message: "Thank you. The academy will call you back soon." }]; }
+  await env.OTP.put(kPhone, "1", { expirationTtl: 6 * 3600 });
+  await env.OTP.put(kIp, String(ipCount + 1), { expirationTtl: 86400 });
+  await env.OTP.put(kDay, String(dayCount + 1), { expirationTtl: 2 * 86400 });
+
+  // Up-to-date facts for the agent, read from the public website data so admin edits apply at once.
+  const [plans, courses] = await Promise.all([fsList("plans", env), fsList("courses", env)]);
+  const planText = plans.filter(p => p.active !== false).sort((a, b) => (a.order ?? 9) - (b.order ?? 9)).map(p => `${p.name}: ${inr(p.price)} for ${p.months} month${p.months > 1 ? "s" : ""}, all courses`).join("; ") || "ask the academy";
+  const courseText = courses.filter(c => c.published !== false).sort((a, b) => (a.order ?? 99) - (b.order ?? 99)).map(c => `${c.title}${c.level ? " (" + c.level + ")" : ""}: ${(c.lessons || []).length} lessons`).join("; ") || "courses are being added";
+  const ctx = {
+    customer_name: String(enq.name || "").slice(0, 60) || "there",
+    interest: String(enq.msg || "").slice(0, 300) || "not mentioned",
+    academy_name: site.name || "Shri Karni Chef Academy",
+    plans: planText, courses: courseText,
+    academy_phone: site.phone || "", timings: site.timings || "",
+    website: `${env.SITE_URL || ""}`, free_demo: "Every course has a free demo lesson that anyone can watch on the website.",
+    how_to_join: "Create a free account on the website, choose a plan, pay by UPI QR at checkout and enter the 12-digit UPI reference number. Classes open once the academy confirms the payment."
+  };
+  const r = await fetch(`${env.OMNI_API_URL || "https://omnidim.io/api/v1"}/calls/dispatch`, {
+    method: "POST", headers: { authorization: "Bearer " + env.OMNI_API_KEY, "content-type": "application/json" },
+    body: JSON.stringify({ agent_id: Number(env.OMNI_AGENT_ID), to_number: "+91" + phone, call_context: ctx, metadata: { enquiry_id: id, source: "website-callback" } })
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.success === false) {
+    console.log("omni dispatch failed", r.status, JSON.stringify(j));
+    await env.OTP.delete(kPhone);
+    await fsPatch("enquiries/" + id, { autoCall: `failed (${r.status === 402 ? "OmniDimension balance is empty" : "call service error " + r.status}): call manually` }, env);
+    return [200, { queued: false, reason: "failed", message: "Thank you. The academy will call you back soon." }];
+  }
+  await fsPatch("enquiries/" + id, { autoCall: "placed", autoCallAt: Date.now(), autoCallRequest: String(j.requestId || "") }, env);
+  return [200, { queued: true, message: "Thank you! You will get a call from the academy within a minute." }];
 }

@@ -1,0 +1,56 @@
+// End-to-end test of the automatic call-back: Firebase emulators + the worker (npm run dev --prefix otp-worker)
+// + a mock OmniDimension API on :8799 that records each dispatch. Run: node tests/callback.mjs
+import { createRequire } from "node:module";
+import http from "node:http";
+const require = createRequire(import.meta.url);
+const { chromium } = require("playwright");
+process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8080";
+const admin = require("../functions/node_modules/firebase-admin");
+admin.initializeApp({ projectId: "demo-skca" });
+const db = admin.firestore();
+const BASE = "http://127.0.0.1:5050", SHOTS = process.env.SHOTS || "test-results";
+let fails = 0; const check = (n, ok, x = "") => { console.log(`${ok ? "PASS" : "FAIL"}  ${n}${x ? "  — " + x : ""}`); if (!ok) fails++; };
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+const calls = [];
+const mock = http.createServer((req, res) => { let b = ""; req.on("data", d => b += d).on("end", () => { calls.push({ url: req.url, auth: req.headers.authorization, body: JSON.parse(b || "{}") }); res.setHeader("content-type", "application/json"); res.end(JSON.stringify({ success: true, requestId: 777, status: "dispatched" })); }); }).listen(8799);
+
+await db.doc("settings/site").set({ otpUrl: "http://127.0.0.1:8787", callbackReady: true, callbackOn: true, phone: "08949655094" }, { merge: true });
+await db.doc("plans/monthly").set({ name: "Monthly", price: 999, months: 1, active: true, order: 0 }, { merge: true });
+
+const b = await chromium.launch(); const p = await b.newPage(); const errs = []; p.on("pageerror", e => errs.push(e.message));
+await p.goto(BASE + "/#/"); await p.waitForSelector("#eq-name", { timeout: 15000 }); await wait(1200);
+check("Form offers a call within a minute", /Get a call in 1 minute/.test(await p.textContent("#enq-title")) && /AI call assistant/.test(await p.textContent(".consent")));
+const phone = "9" + String(Date.now()).slice(-9);
+await p.fill("#eq-name", "Kavita Joshi"); await p.fill("#eq-phone", phone); await p.fill("#eq-msg", "Mithai course chahiye");
+await p.click('[data-form="enquiry"] [type=submit]');
+await p.waitForFunction(() => /within a minute|already|academy will call/i.test(document.querySelector('[data-form="enquiry"] [data-err]')?.textContent || ""), null, { timeout: 15000 });
+const msg = await p.textContent('[data-form="enquiry"] [data-err]');
+check("Visitor is told the call is coming", /within a minute/i.test(msg), msg);
+await wait(500);
+const c = calls.at(-1);
+check("OmniDimension dispatch was requested", !!c && c.url === "/calls/dispatch");
+check("Call goes to the visitor's number with the right agent and key", c?.body.to_number === "+91" + phone && c?.body.agent_id === 292164 && c?.auth === "Bearer test-key");
+check("Agent gets the visitor's name, interest and live fees", c?.body.call_context.customer_name === "Kavita Joshi" && /Mithai/.test(c?.body.call_context.interest) && /Rs 999/.test(c?.body.call_context.plans), JSON.stringify(c?.body.call_context).slice(0, 160));
+const enq = (await db.collection("enquiries").where("phone", "==", phone).get()).docs[0];
+check("Enquiry is marked 'AI call placed' for the admin", enq?.data().autoCall === "placed");
+
+// Same number again within 6 hours → no second call
+const before = calls.length;
+await p.fill("#eq-name", "Kavita Joshi"); await p.fill("#eq-phone", phone); await p.click('[data-form="enquiry"] [type=submit]');
+await p.waitForFunction(() => /short while ago|call you back/i.test(document.querySelector('[data-form="enquiry"] [data-err]')?.textContent || ""), null, { timeout: 15000 });
+check("Same number is not called twice in 6 hours", calls.length === before);
+
+// Requests that bypass the form are refused
+const r1 = await fetch("http://127.0.0.1:8787/callback", { method: "POST", headers: { origin: BASE, "content-type": "application/json" }, body: JSON.stringify({ enquiryId: "doesNotExist123" }) });
+check("Unknown enquiry is refused", r1.status === 404);
+const r2 = await fetch("http://127.0.0.1:8787/callback", { method: "POST", headers: { origin: "https://evil.example", "content-type": "application/json" }, body: "{}" });
+check("Other websites are refused", r2.status === 403);
+
+// Admin can switch it off
+await db.doc("settings/site").set({ callbackOn: false }, { merge: true }); await wait(1500);
+check("Switched off: form goes back to a normal call-back request", /Book a free call back/.test(await p.textContent("#enq-title")));
+check("No JavaScript errors", errs.length === 0, errs.join(" | "));
+await b.close(); mock.close();
+await db.doc("settings/site").set({ callbackReady: false, callbackOn: admin.firestore.FieldValue.delete(), otpUrl: admin.firestore.FieldValue.delete() }, { merge: true });
+console.log(fails ? `\n${fails} failed` : "\nAll call-back checks passed"); process.exit(fails ? 1 : 0);

@@ -1,6 +1,6 @@
 // Admin panel — everything the academy owner manages, without touching code.
 import { S, accessOf, courseProgress, adminLogin, logout, approvePayment, rejectPayment, grantManual, setAccess, revokeCourse, saveCourse, saveContent, adminContent, deleteCourse, deleteLessonContent, removeSampleCourses, savePlan, deletePlan, saveSettings, saveReview, deleteReview, setEnquiry, deleteEnquiry, broadcast, deleteNote, setStaff, changePassword, uploadFile, saveImage, storageAvailable, loadStarter, friendly, gatewayStatus } from "./data.js";
-import { esc, inr, fdate, ftime, digits, prettyPhone, ic, avatar, cover, logoHTML, toast, confirmBox, showImage, downloadCSV, uid as rid, DAY } from "./ui.js";
+import { esc, inr, fdate, ftime, digits, prettyPhone, ic, avatar, cover, logoHTML, toast, confirmBox, showImage, downloadCSV, videoSource, uid as rid, DAY } from "./ui.js";
 import { go } from "./site.js";
 import { COURSES as STARTER_COURSES, PLANS as STARTER_PLANS } from "./starter.js";
 
@@ -317,14 +317,30 @@ function courseEditor(cid) {
     </div>
   </div>`;
 }
+function videoStatus(url) {
+  url = (url || "").trim();
+  if (!url) return `<span class="muted">${ic("video")}No video yet. Students see "video is being uploaded".</span>`;
+  const src = videoSource(url);
+  if (!src) return `<span class="bad">${ic("x")}This link won't play. Use a YouTube, Google Drive or Vimeo link.</span>`;
+  const kind = /youtu/.test(url) ? "YouTube video" : /drive\.google/.test(url) ? "Google Drive video (sharing must be “Anyone with the link”)" : /vimeo/.test(url) ? "Vimeo video" : "Video file link";
+  return `<span class="ok">${ic("check")}${kind}. It will play on the website after you save.</span>`;
+}
+export const vcheck = el => { const out = document.getElementById("vc-" + el.dataset.vcheck); if (out) out.innerHTML = videoStatus(el.value); };
 function lessonEditor(c, l, i, ct) {
   const open = ui.openLesson === `${c.id}/${l.id}`;
   return `<details class="lesson-ed" ${open ? "open" : ""} data-toggle-lesson="${esc(c.id)}/${esc(l.id)}"><summary><span class="idx num">${i + 1}</span><span style="min-width:0"><b style="display:block">${esc(l.t)}</b><span class="muted num" style="font-size:.84rem">${l.dur || 0} min${l.free ? " · free demo" : ""} · ${ct.video ? "video added" : "no video yet"}${(ct.ing || []).length ? " · recipe" : ""}</span></span><span class="acts"><button type="button" class="btn btn-ghost btn-xs" data-action="move-lesson" data-cid="${esc(c.id)}" data-lid="${esc(l.id)}" data-dir="-1" ${i ? "" : "disabled"} aria-label="Move up">↑</button><button type="button" class="btn btn-ghost btn-xs" data-action="move-lesson" data-cid="${esc(c.id)}" data-lid="${esc(l.id)}" data-dir="1" ${i < c.lessons.length - 1 ? "" : "disabled"} aria-label="Move down">↓</button></span></summary>
     <form class="lbody form" data-form="lesson" data-cid="${esc(c.id)}" data-lid="${esc(l.id)}" novalidate>
       <div class="form-row"><div class="field"><label for="le-t-${l.id}">Title</label><input class="input" id="le-t-${l.id}" name="t" value="${esc(l.t)}" maxlength="120"></div><div class="field"><label for="le-d-${l.id}">Length (minutes)</label><input class="input num" id="le-d-${l.id}" name="dur" inputmode="numeric" value="${l.dur || ""}"></div></div>
       <label class="check"><input type="checkbox" name="free" ${l.free ? "checked" : ""}> Free demo lesson (anyone can watch)</label>
-      <div class="field"><label for="le-v-${l.id}">Video</label><input class="input" id="le-v-${l.id}" name="video" value="${esc(ct.video || "")}" placeholder="YouTube (unlisted), Vimeo or Google Drive link"><span class="hint">Paste a link${storageAvailable() ? ", or upload the video file:" : ". Tip: upload on YouTube as <b>Unlisted</b> and paste the link."}</span>
-        <div class="upload"><input type="file" accept="video/*" data-upload="video" data-cid="${esc(c.id)}" data-lid="${esc(l.id)}" aria-label="Upload video file"><span class="bar-prog" hidden><i></i></span><span class="muted num" data-pct></span></div></div>
+      <div class="field"><label for="le-v-${l.id}">Video link</label><input class="input" id="le-v-${l.id}" name="video" value="${esc(ct.video || "")}" placeholder="Paste a YouTube, Google Drive or Vimeo link" data-vcheck="${esc(l.id)}" autocomplete="off">
+        <span class="vcheck" id="vc-${esc(l.id)}">${videoStatus(ct.video)}</span>
+        ${storageAvailable() ? `<span class="hint">Or upload the video file:</span><div class="upload"><input type="file" accept="video/*" data-upload="video" data-cid="${esc(c.id)}" data-lid="${esc(l.id)}" aria-label="Upload video file"><span class="bar-prog" hidden><i></i></span><span class="muted num" data-pct></span></div>`
+          : `<details class="vhelp"><summary>${ic("info")}How to add a video (free)</summary><ol>
+              <li><b>YouTube (best):</b> open the YouTube app → <b>+</b> → Upload video → set <b>Visibility: Unlisted</b> → Upload.</li>
+              <li>Open the video → <b>Share</b> → <b>Copy link</b>.</li>
+              <li>Paste the link above and press <b>Save lesson</b>. Unlisted videos don't show on YouTube search; only people with the link can watch.</li>
+              <li><b>Google Drive also works:</b> upload → Share → General access: <b>Anyone with the link</b> → Copy link.</li>
+            </ol><p class="hint">Direct file upload from this panel needs paid cloud storage (Firebase Blaze or Cloudflare R2). Ask your developer if you want it.</p></details>`}</div>
       <div class="form-row"><div class="field"><label for="le-dish-${l.id}">Recipe name</label><input class="input" id="le-dish-${l.id}" name="dish" value="${esc(ct.dish || "")}" maxlength="80"></div><div class="field"><label for="le-sv-${l.id}">Serves / makes</label><input class="input" id="le-sv-${l.id}" name="serves" value="${esc(ct.serves || "")}" maxlength="60" placeholder="Serves 4"></div></div>
       <div class="field"><label for="le-ing-${l.id}">Ingredients <span class="muted">(one per line: quantity | item)</span></label><textarea class="textarea mono" id="le-ing-${l.id}" name="ing" placeholder="250 g | Gehun ka atta">${esc((ct.ing || []).map(x => `${x.q} | ${x.n}`).join("\n"))}</textarea></div>
       <div class="field"><label for="le-st-${l.id}">Method <span class="muted">(one step per line)</span></label><textarea class="textarea" id="le-st-${l.id}" name="steps">${esc((ct.steps || []).join("\n"))}</textarea></div>
@@ -487,7 +503,7 @@ actions["export-payments"] = b => {
 /* ---------- enquiries ---------- */
 function enquiries() {
   const list = S.adm.enquiries;
-  return top("Enquiries", "Messages from the website's contact form") + (list.length ? `<div class="panel">${list.map(e => `<div class="eq-card">${avatar(e.name || "?")}<div style="min-width:0"><b>${esc(e.name)}</b> <span class="chip dot ${e.status === "new" ? "wait" : "ok"}" style="margin-left:.3rem">${e.status === "new" ? "New" : "Contacted"}</span><div class="muted num" style="font-size:.85rem;font-weight:600">${esc(prettyPhone(e.phone))} · ${ftime(e.createdAt)}</div>${e.msg ? `<div class="msg">${esc(e.msg)}</div>` : ""}</div>
+  return top("Enquiries", "Messages from the website's contact form") + (list.length ? `<div class="panel">${list.map(e => `<div class="eq-card">${avatar(e.name || "?")}<div style="min-width:0"><b>${esc(e.name)}</b> <span class="chip dot ${e.status === "new" ? "wait" : "ok"}" style="margin-left:.3rem">${e.status === "new" ? "New" : "Contacted"}</span>${e.autoCall ? ` <span class="chip ${e.autoCall === "placed" ? "info" : "wait"}" title="Automatic call-back">${ic("phone")}${e.autoCall === "placed" ? "AI call placed" : esc(e.autoCall)}</span>` : ""}<div class="muted num" style="font-size:.85rem;font-weight:600">${esc(prettyPhone(e.phone))} · ${ftime(e.createdAt)}</div>${e.msg ? `<div class="msg">${esc(e.msg)}</div>` : ""}</div>
       <div class="acts"><a class="btn btn-outline btn-sm" href="${telTo(e.phone)}">${ic("phone")}Call</a><a class="btn btn-sm wa" href="${waTo(e.phone, `Namaste ${e.name}, this is ${S.settings.name}. `)}" target="_blank" rel="noopener">${ic("chat")}WhatsApp</a>${e.status === "new" ? `<button class="btn btn-ghost btn-sm" data-action="eq-done" data-id="${e.id}">${ic("check")}Mark contacted</button>` : ""}<button class="btn btn-bad btn-sm" data-action="eq-del" data-id="${e.id}" aria-label="Delete enquiry">${ic("trash")}</button></div></div>`).join("")}</div>`
     : `<div class="empty-state">${ic("chat")}<b>No enquiries yet</b><p>Messages from the website's contact form show up here.</p></div>`);
 }
@@ -544,6 +560,7 @@ function website() {
         <span class="hint">With a UPI ID, students can also scan a QR and pay you directly. You approve those in Payments. Leave empty to hide this option.</span>
         ${s.otpUrl ? `<label class="check"><input type="checkbox" name="otpOn" ${s.otpOn !== false ? "checked" : ""}> Students must verify their email with a 6-digit code before paying</label><span class="hint">Codes are emailed by the OTP server. Switch this off only if emails stop arriving.</span>`
           : `<span class="hint">${ic("info")} Email OTP (6-digit code) is not switched on yet.</span>`}
+        ${s.callbackReady ? `<label class="check"><input type="checkbox" name="callbackOn" ${s.callbackOn !== false ? "checked" : ""}> Call visitors back automatically within a minute when they fill the call-back form</label><span class="hint">An AI voice assistant (OmniDimension) calls between 9 am and 9 pm, one call per number every 6 hours, up to 20 calls a day. Each call uses OmniDimension balance.</span>` : ""}
         <p class="form-msg bad" data-err hidden></p><div><button class="btn btn-primary" type="submit">${ic("check")}Save</button></div></form>
       <form class="panel form set-sec" data-form="chef" novalidate><h2>${ic("hat")}Chef / About</h2>
         <div class="upload">${ch.photo ? `<img class="thumb-prev" style="width:80px;aspect-ratio:4/5" src="${esc(ch.photo)}" alt="">` : ""}<input type="file" accept="image/*" data-upload="chef" aria-label="Upload chef photo"><span class="bar-prog" hidden><i></i></span></div>
@@ -568,7 +585,7 @@ const saved = async (f, patch) => { try { await saveSettings(patch); setErr(f, "
 forms.site = f => { if (!v(f, "name")) return setErr(f, "The academy needs a name."); return saved(f, { name: v(f, "name"), hi: v(f, "hi"), tagline: v(f, "tagline"), announcement: v(f, "announcement"), headline: v(f, "headline"), hiLine: v(f, "hiLine"), heroText: v(f, "heroText"), about: v(f, "about"), certificates: f.elements.certificates.checked }); };
 forms.contact = f => { if (digits(v(f, "phone")).length < 10) return setErr(f, "Enter the academy's phone number."); return saved(f, { phone: v(f, "phone"), whatsapp: digits(v(f, "whatsapp")), email: v(f, "email"), timings: v(f, "timings"), address: v(f, "address"), mapLink: v(f, "mapLink"), socials: { instagram: v(f, "instagram"), youtube: v(f, "youtube"), facebook: v(f, "facebook") } }); };
 forms.faqs = f => saved(f, { faqs: v(f, "faqs").split(/\n\s*\n/).map(b => b.trim()).filter(Boolean).map(b => { const [q, ...a] = b.split("\n"); return { q: q.trim(), a: a.join(" ").trim() }; }).filter(x => x.q && x.a) });
-forms.pay = f => { const upi = v(f, "upi"); if (upi && !/^[\w.-]{2,}@[\w.-]{2,}$/.test(upi)) return setErr(f, "That UPI ID doesn't look right (it looks like name@bank)."); return saved(f, { upi, payee: v(f, "payee"), ...(S.settings.otpUrl ? { otpOn: !!f.elements.otpOn?.checked } : {}) }); };
+forms.pay = f => { const upi = v(f, "upi"); if (upi && !/^[\w.-]{2,}@[\w.-]{2,}$/.test(upi)) return setErr(f, "That UPI ID doesn't look right (it looks like name@bank)."); return saved(f, { upi, payee: v(f, "payee"), ...(S.settings.otpUrl ? { otpOn: !!f.elements.otpOn?.checked } : {}), ...(S.settings.callbackReady ? { callbackOn: !!f.elements.callbackOn?.checked } : {}) }); };
 forms.chef = f => saved(f, { chef: { ...S.settings.chef, name: v(f, "chefName"), years: v(f, "chefYears"), title: v(f, "chefTitle"), bio: v(f, "bio") } });
 forms.review = async f => {
   if (!v(f, "name") || !v(f, "text")) return setErr(f, "Add the student's name and what they said.");

@@ -3,7 +3,7 @@
   "private": true,
   "description": "Email OTP server (Cloudflare Worker)",
   "scripts": {
-    "dev": "wrangler dev --port 8787 --var AUTH_EMULATOR_HOST:127.0.0.1:9099 --var MAIL_MODE:log",
+    "dev": "wrangler dev --port 8787 --var AUTH_EMULATOR_HOST:127.0.0.1:9099 --var FIRESTORE_EMULATOR_HOST:127.0.0.1:8080 --var MAIL_MODE:log --var OMNI_API_KEY:test-key --var OMNI_AGENT_ID:292164 --var OMNI_API_URL:http://127.0.0.1:8799 --var CALL_FROM_HOUR:0 --var CALL_TO_HOUR:24",
     "test": "node test.mjs"
   },
   "devDependencies": {

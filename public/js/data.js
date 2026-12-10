@@ -264,7 +264,19 @@ export async function gatewayStatus() {
 }
 export const createOrder = (kind, itemId) => call("createOrder", { kind, itemId });
 export const verifyPayment = r => call("verifyPayment", r);
-export const sendEnquiry = e => setDoc(doc(collection(db, "enquiries")), { name: e.name.trim(), phone: digits(e.phone), msg: (e.msg || "").trim().slice(0, 1000), createdAt: Date.now(), status: "new" });
+export async function sendEnquiry(e) {
+  const ref = doc(collection(db, "enquiries"));
+  await setDoc(ref, { name: e.name.trim(), phone: digits(e.phone), msg: (e.msg || "").trim().slice(0, 1000), createdAt: Date.now(), status: "new" });
+  return ref.id;
+}
+/** Automatic call-back: the OTP server asks the OmniDimension voice agent to call this enquiry's number. */
+export const callbackEnabled = () => !!otpBase() && S.settings.callbackReady === true && S.settings.callbackOn !== false;
+export async function requestCallback(enquiryId) {
+  try {
+    const r = await fetch(otpBase() + "/callback", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ enquiryId }) });
+    return await r.json().catch(() => ({}));
+  } catch (e) { return { queued: false }; }
+}
 
 /* ---------- admin actions ---------- */
 const note = (b, to, title, body, link = "#/dashboard") => b.set(doc(collection(db, "notifications")), { to, title, body, link, createdAt: Date.now() });
