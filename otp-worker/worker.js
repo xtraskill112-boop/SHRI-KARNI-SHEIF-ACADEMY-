@@ -246,7 +246,12 @@ async function callback(req, env) {
   if (!r.ok || j.success === false) {
     console.log("omni dispatch failed", r.status, JSON.stringify(j));
     await env.OTP.delete(kPhone);
-    await fsPatch("enquiries/" + id, { autoCall: `failed (${r.status === 402 ? "OmniDimension balance is empty" : "call service error " + r.status}): call manually` }, env);
+    const why = r.status === 401 || r.status === 403 ? "OmniDimension API key is wrong or expired"
+      : r.status === 402 ? "OmniDimension balance is empty"
+      : r.status === 404 ? "OmniDimension agent not found for this API key"
+      : "call service error " + r.status;
+    const said = String(j.message || j.error || j.detail || "").replace(/\s+/g, " ").slice(0, 120);
+    await fsPatch("enquiries/" + id, { autoCall: `failed (${why}${said ? ": " + said : ""}): call manually` }, env);
     return [200, { queued: false, reason: "failed", message: "Thank you. The academy will call you back soon." }];
   }
   await fsPatch("enquiries/" + id, { autoCall: "placed", autoCallAt: Date.now(), autoCallRequest: String(j.requestId || "") }, env);
