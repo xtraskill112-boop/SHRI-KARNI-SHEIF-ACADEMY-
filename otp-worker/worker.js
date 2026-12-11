@@ -13,6 +13,7 @@
 // Local testing only: AUTH_EMULATOR_HOST + MAIL_MODE=log (no real email, accepts emulator tokens).
 
 const CODE_TTL = 5 * 60 * 1000, RESEND_AFTER = 60 * 1000, MAX_TRIES = 5, MAX_SENDS_PER_HOUR = 8;
+import { AGENT_NAME, agentBodies } from "./omni-agent.js";
 const enc = new TextEncoder();
 
 export default {
@@ -201,7 +202,7 @@ const istParts = (t = Date.now()) => { const d = new Date(t + 5.5 * 3600e3); ret
 const inr = n => "Rs " + Number(n || 0).toLocaleString("en-IN");
 
 async function callback(req, env) {
-  if (!env.OMNI_API_KEY || !env.OMNI_AGENT_ID) return [503, { error: "callback-off", message: "Automatic call-back is not set up yet. The academy will call you." }];
+  if (!env.OMNI_API_KEY) return [503, { error: "callback-off", message: "Automatic call-back is not set up yet. The academy will call you." }];
   const body = await req.json().catch(() => ({}));
   const id = String(body.enquiryId || "");
   if (!/^[A-Za-z0-9]{10,40}$/.test(id)) return [400, { error: "bad-request" }];
@@ -238,14 +239,17 @@ async function callback(req, env) {
     website: `${env.SITE_URL || ""}`, free_demo: "Every course has a free demo lesson that anyone can watch on the website.",
     how_to_join: "Create a free account on the website, choose a plan, pay by UPI QR at checkout and enter the 12-digit UPI reference number. Classes open once the academy confirms the payment."
   };
-  const r = await fetch(`${env.OMNI_API_URL || "https://omnidim.io/api/v1"}/calls/dispatch`, {
-    method: "POST", headers: { authorization: "Bearer " + env.OMNI_API_KEY, "content-type": "application/json" },
-    body: JSON.stringify({ agent_id: Number(env.OMNI_AGENT_ID), to_number: "+91" + phone, call_context: ctx, metadata: { enquiry_id: id, source: "website-callback" } })
-  });
-  const j = await r.json().catch(() => ({}));
+  let agentId, r, j = {};
+  try { agentId = await omniAgent(env); }
+  catch (e) { r = { ok: false, status: e.status || 500 }; j = { message: "could not set up the call agent: " + e.message }; }
+  if (agentId) {
+    r = await omni(env, "/calls/dispatch", { agent_id: agentId, to_number: "+91" + phone, call_context: ctx, metadata: { enquiry_id: id, source: "website-callback" } });
+    j = await r.json().catch(() => ({}));
+  }
   if (!r.ok || j.success === false) {
     console.log("omni dispatch failed", r.status, JSON.stringify(j));
     await env.OTP.delete(kPhone);
+    if (agentId && !env.OMNI_AGENT_ID && (r.status === 404 || /agent/i.test(JSON.stringify(j)))) await env.OTP.delete(await agentKey(env)); // look it up again next time
     const why = r.status === 401 || r.status === 403 ? "OmniDimension API key is wrong or expired"
       : r.status === 402 ? "OmniDimension balance is empty"
       : r.status === 404 ? "OmniDimension agent not found for this API key"
@@ -256,4 +260,35 @@ async function callback(req, env) {
   }
   await fsPatch("enquiries/" + id, { autoCall: "placed", autoCallAt: Date.now(), autoCallRequest: String(j.requestId || "") }, env);
   return [200, { queued: true, message: "Thank you! You will get a call from the academy within a minute." }];
+}
+
+/* ---------- OmniDimension call agent ---------- */
+const omni = (env, path, body, extra = {}) => fetch(`${env.OMNI_API_URL || "https://omnidim.io/api/v1"}${path}`, {
+  method: body ? "POST" : "GET", headers: { authorization: "Bearer " + env.OMNI_API_KEY, "content-type": "application/json", ...extra },
+  body: body ? JSON.stringify(body) : undefined
+});
+// One cached agent id per API key, so changing the key to another account finds or makes the agent there.
+const agentKey = async env => "omni:agent:" + hex(await crypto.subtle.digest("SHA-256", enc.encode(env.OMNI_API_KEY))).slice(0, 16);
+const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
+async function omniAgent(env) {
+  if (env.OMNI_AGENT_ID) return Number(env.OMNI_AGENT_ID); // fixed id, set by the OMNI_AGENT_ID GitHub variable
+  const key = await agentKey(env), cached = await env.OTP.get(key);
+  if (cached) return Number(cached);
+  const fail = async (what, res) => { const e = new Error(`${what} (${res.status}) ${(await res.text().catch(() => "")).slice(0, 160)}`); e.status = res.status; return e; };
+  const list = await omni(env, "/agents?pagesize=150&name=" + encodeURIComponent(AGENT_NAME));
+  if (!list.ok) throw await fail("agent list", list);
+  let found = ((await list.json()).bots || []).filter(a => a.name === AGENT_NAME).sort((a, b) => b.id - a.id)[0]?.id;
+  if (!found) {
+    let res;
+    for (const [i, body] of agentBodies().entries()) { // tuned Hinglish settings first, then the account's own defaults
+      res = await omni(env, "/agents/create", body, { "Idempotency-Key": `skca-callback-agent-${key.slice(-16)}-${i}` });
+      if (res.ok) { found = (await res.json()).id; break; }
+      if (res.status === 401 || res.status === 402 || res.status === 403) break;
+      console.log("omni agent create failed", i, res.status, await res.clone().text().catch(() => ""));
+    }
+    if (!found) throw await fail("agent create", res);
+    console.log("created OmniDimension call agent", found);
+  }
+  await env.OTP.put(key, String(found));
+  return Number(found);
 }

@@ -22,7 +22,7 @@ Assistant kya batata hai:
 2. GitHub repo → Settings → Secrets and variables → Actions → New repository secret:
    - Name: `OMNI_API_KEY`
    - Value: wo key
-3. Agent pehle se bana hua hai: **Shri Karni Chef Academy - Website Call Back (Hinglish)**, id `292164`. Doosra agent use karna ho to GitHub **Variables** mein `OMNI_AGENT_ID` daalo.
+3. Agent khud banta hai: pehli call par server API key wale OmniDimension account mein **Shri Karni Chef Academy - Website Call Back (Hinglish)** naam ka agent dhoondhta hai, na mile to bana deta hai, aur uska id yaad rakhta hai. Key badal kar dusre account ki daalo to wahan bhi apne aap ban jayega. Koi khaas agent hi chalana ho to GitHub **Variables** mein `OMNI_AGENT_ID` daalo.
 4. **Deploy website** workflow chalao. Summary mein "Automatic call-back is ON" aayega.
 5. OmniDimension mein balance rakho: https://omnidim.io/billing. Ek call lagbhag 2–3 minute ki hoti hai, aur rate lagbhag $0.063 per minute hai, phone line ka kharcha alag.
 

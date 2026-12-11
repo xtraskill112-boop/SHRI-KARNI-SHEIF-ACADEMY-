@@ -13,7 +13,13 @@ let fails = 0; const check = (n, ok, x = "") => { console.log(`${ok ? "PASS" : "
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 const calls = [];
-const mock = http.createServer((req, res) => { let b = ""; req.on("data", d => b += d).on("end", () => { calls.push({ url: req.url, auth: req.headers.authorization, body: JSON.parse(b || "{}") }); res.setHeader("content-type", "application/json"); res.end(JSON.stringify({ success: true, requestId: 777, status: "dispatched" })); }); }).listen(8799);
+const agents = []; // the mock account starts with no agents: the worker must create the call-back agent itself
+const mock = http.createServer((req, res) => { let b = ""; req.on("data", d => b += d).on("end", () => {
+  const call = { url: req.url, method: req.method, auth: req.headers.authorization, body: JSON.parse(b || "{}") }; calls.push(call); res.setHeader("content-type", "application/json");
+  if (req.url.startsWith("/agents?")) return res.end(JSON.stringify({ bots: agents, total_records: agents.length }));
+  if (req.url === "/agents/create") { const a = { id: 5150 + agents.length, name: call.body.name }; agents.push(a); return res.end(JSON.stringify({ ...a, status: "Completed" })); }
+  res.end(JSON.stringify({ success: true, requestId: 777, status: "dispatched" }));
+}); }).listen(8799);
 
 await db.doc("settings/site").set({ otpUrl: "http://127.0.0.1:8787", callbackReady: true, callbackOn: true, phone: "08949655094" }, { merge: true });
 await db.doc("plans/monthly").set({ name: "Monthly", price: 999, months: 1, active: true, order: 0 }, { merge: true });
@@ -28,9 +34,10 @@ await p.waitForFunction(() => /within a minute|already|academy will call/i.test(
 const msg = await p.textContent('[data-form="enquiry"] [data-err]');
 check("Visitor is told the call is coming", /within a minute/i.test(msg), msg);
 await wait(500);
-const c = calls.at(-1);
+const c = calls.at(-1), made = calls.find(x => x.url === "/agents/create");
+check("Call-back agent is created in the API key's own account", agents.length === 1 && made?.body.call_type === "Outgoing" && made?.body.context_breakdown.length === 6 && made?.body.languages.includes("Hindi") && made?.auth === "Bearer test-key", JSON.stringify(agents));
 check("OmniDimension dispatch was requested", !!c && c.url === "/calls/dispatch");
-check("Call goes to the visitor's number with the right agent and key", c?.body.to_number === "+91" + phone && c?.body.agent_id === 292164 && c?.auth === "Bearer test-key");
+check("Call goes to the visitor's number with the new agent and key", c?.body.to_number === "+91" + phone && c?.body.agent_id === 5150 && c?.auth === "Bearer test-key", JSON.stringify(c?.body).slice(0, 120));
 check("Agent gets the visitor's name, interest and live fees", c?.body.call_context.customer_name === "Kavita Joshi" && /Mithai/.test(c?.body.call_context.interest) && /Rs 999/.test(c?.body.call_context.plans), JSON.stringify(c?.body.call_context).slice(0, 160));
 const enq = (await db.collection("enquiries").where("phone", "==", phone).get()).docs[0];
 check("Enquiry is marked 'AI call placed' for the admin", enq?.data().autoCall === "placed");
@@ -40,6 +47,13 @@ const before = calls.length;
 await p.fill("#eq-name", "Kavita Joshi"); await p.fill("#eq-phone", phone); await p.click('[data-form="enquiry"] [type=submit]');
 await p.waitForFunction(() => /short while ago|call you back/i.test(document.querySelector('[data-form="enquiry"] [data-err]')?.textContent || ""), null, { timeout: 15000 });
 check("Same number is not called twice in 6 hours", calls.length === before);
+
+// A different visitor: the saved agent is reused, not created again
+const phone2 = "8" + String(Date.now() + 7).slice(-9);
+await p.fill("#eq-name", "Ravi Meena"); await p.fill("#eq-phone", phone2); await p.click('[data-form="enquiry"] [type=submit]');
+await p.waitForFunction(p2 => [...document.querySelectorAll('[data-form="enquiry"] [data-err]')].some(e => /within a minute/i.test(e.textContent)), null, { timeout: 15000 }).catch(() => {});
+await wait(500);
+check("Agent is reused for the next visitor", agents.length === 1 && calls.at(-1)?.url === "/calls/dispatch" && calls.at(-1)?.body.agent_id === 5150 && calls.at(-1)?.body.to_number === "+91" + phone2);
 
 // Requests that bypass the form are refused
 const r1 = await fetch("http://127.0.0.1:8787/callback", { method: "POST", headers: { origin: BASE, "content-type": "application/json" }, body: JSON.stringify({ enquiryId: "doesNotExist123" }) });
