@@ -108,7 +108,7 @@ export function toast(msg, kind = "ok") {
   const t = document.getElementById("toast");
   t.innerHTML = ic(kind === "ok" ? "check" : "info") + `<span>${esc(msg)}</span>`;
   t.querySelector(".ic").style.color = kind === "ok" ? "#5EE0A0" : "#FF9A8A";
-  t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 3800);
+  t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), kind === "ok" ? 3800 : 7000);
 }
 export function copyText(text, label = "Copied") {
   try { navigator.clipboard.writeText(text).then(() => toast(label + " copied"), () => toast("Select and copy: " + text, "bad")); }

@@ -1,5 +1,5 @@
 // Admin panel — everything the academy owner manages, without touching code.
-import { S, accessOf, courseProgress, adminLogin, logout, approvePayment, rejectPayment, grantManual, setAccess, revokeCourse, saveCourse, saveContent, adminContent, deleteCourse, deleteLessonContent, removeSampleCourses, savePlan, deletePlan, saveSettings, saveReview, deleteReview, setEnquiry, deleteEnquiry, broadcast, deleteNote, setStaff, changePassword, uploadFile, saveImage, storageAvailable, loadStarter, friendly, gatewayStatus } from "./data.js";
+import { S, accessOf, courseProgress, adminLogin, logout, approvePayment, rejectPayment, grantManual, setAccess, revokeCourse, saveCourse, saveContent, adminContent, deleteCourse, deleteLessonContent, removeSampleCourses, adminCallReady, adminCallNow, savePlan, deletePlan, saveSettings, saveReview, deleteReview, setEnquiry, deleteEnquiry, broadcast, deleteNote, setStaff, changePassword, uploadFile, saveImage, storageAvailable, loadStarter, friendly, gatewayStatus } from "./data.js";
 import { esc, inr, fdate, ftime, digits, prettyPhone, ic, avatar, cover, logoHTML, toast, confirmBox, showImage, downloadCSV, videoSource, uid as rid, DAY } from "./ui.js";
 import { go } from "./site.js";
 import { COURSES as STARTER_COURSES, PLANS as STARTER_PLANS } from "./starter.js";
@@ -519,10 +519,16 @@ actions["export-payments"] = b => {
 function enquiries() {
   const list = S.adm.enquiries;
   return top("Enquiries", "Messages from the website's contact form") + (list.length ? `<div class="panel">${list.map(e => `<div class="eq-card">${avatar(e.name || "?")}<div style="min-width:0"><b>${esc(e.name)}</b> <span class="chip dot ${e.status === "new" ? "wait" : "ok"}" style="margin-left:.3rem">${e.status === "new" ? "New" : "Contacted"}</span>${e.autoCall ? ` <span class="chip ${e.autoCall === "placed" ? "info" : "wait"}" title="Automatic call-back">${ic("phone")}${e.autoCall === "placed" ? "AI call placed" : esc(e.autoCall)}</span>` : ""}<div class="muted num" style="font-size:.85rem;font-weight:600">${esc(prettyPhone(e.phone))} · ${ftime(e.createdAt)}</div>${e.msg ? `<div class="msg">${esc(e.msg)}</div>` : ""}</div>
-      <div class="acts"><a class="btn btn-outline btn-sm" href="${telTo(e.phone)}">${ic("phone")}Call</a><a class="btn btn-sm wa" href="${waTo(e.phone, `Namaste ${e.name}, this is ${S.settings.name}. `)}" target="_blank" rel="noopener">${ic("chat")}WhatsApp</a>${e.status === "new" ? `<button class="btn btn-ghost btn-sm" data-action="eq-done" data-id="${e.id}">${ic("check")}Mark contacted</button>` : ""}<button class="btn btn-bad btn-sm" data-action="eq-del" data-id="${e.id}" aria-label="Delete enquiry">${ic("trash")}</button></div></div>`).join("")}</div>`
+      <div class="acts"><a class="btn btn-outline btn-sm" href="${telTo(e.phone)}">${ic("phone")}Call</a><a class="btn btn-sm wa" href="${waTo(e.phone, `Namaste ${e.name}, this is ${S.settings.name}. `)}" target="_blank" rel="noopener">${ic("chat")}WhatsApp</a>${adminCallReady() ? `<button class="btn btn-ok btn-sm" data-action="eq-ai-call" data-id="${e.id}">${ic("phone")}AI call now</button>` : ""}${e.status === "new" ? `<button class="btn btn-ghost btn-sm" data-action="eq-done" data-id="${e.id}">${ic("check")}Mark contacted</button>` : ""}<button class="btn btn-bad btn-sm" data-action="eq-del" data-id="${e.id}" aria-label="Delete enquiry">${ic("trash")}</button></div></div>`).join("")}</div>`
     : `<div class="empty-state">${ic("chat")}<b>No enquiries yet</b><p>Messages from the website's contact form show up here.</p></div>`);
 }
 actions["eq-done"] = async b => { await setEnquiry(b.dataset.id, "contacted"); toast("Marked as contacted."); };
+actions["eq-ai-call"] = async b => {
+  b.disabled = true; const label = b.innerHTML; b.textContent = "Calling…";
+  const r = await adminCallNow(b.dataset.id);
+  b.disabled = false; b.innerHTML = label;
+  toast(r.message, r.ok ? "ok" : "bad");
+};
 actions["eq-del"] = async b => { if (await confirmBox({ title: "Delete this enquiry?", ok: "Delete", danger: true })) await deleteEnquiry(b.dataset.id); };
 
 /* ---------- notifications ---------- */

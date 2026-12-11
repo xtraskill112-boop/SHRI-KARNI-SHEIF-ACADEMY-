@@ -278,6 +278,17 @@ export async function requestCallback(enquiryId) {
   } catch (e) { return { queued: false }; }
 }
 
+/** Admin: ask the AI agent to call an enquiry right now (no time window or limits) and get the exact result back. */
+export const adminCallReady = () => !!otpBase() && S.settings.callbackReady === true;
+export async function adminCallNow(enquiryId) {
+  try {
+    const token = await auth.currentUser.getIdToken();
+    const r = await fetch(otpBase() + "/callback", { method: "POST", headers: { authorization: "Bearer " + token, "content-type": "application/json" }, body: JSON.stringify({ enquiryId }) });
+    const j = await r.json().catch(() => ({}));
+    return { ok: j.queued === true, message: j.message || (r.ok ? "Done." : "Call service error " + r.status) };
+  } catch (e) { return { ok: false, message: "Could not reach the call server. Check the internet and try again." }; }
+}
+
 /* ---------- admin actions ---------- */
 const note = (b, to, title, body, link = "#/dashboard") => b.set(doc(collection(db, "notifications")), { to, title, body, link, createdAt: Date.now() });
 export async function approvePayment(p) {

@@ -147,7 +147,7 @@ jobs:
           URL="$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' deploy.log | head -1)"
           [ -n "$URL" ] || { echo "::error::No workers.dev address yet. In the Cloudflare dashboard open Workers & Pages once (it creates your workers.dev subdomain), then run this again."; exit 1; }
           node -e 'const e = process.env, s = { BREVO_API_KEY: e.BREVO_API_KEY, SENDER_EMAIL: e.SENDER_EMAIL, GOOGLE_SA: e.SA }; if (e.OMNI_API_KEY) s.OMNI_API_KEY = e.OMNI_API_KEY; require("fs").writeFileSync("secrets.json", JSON.stringify(s))'
-          if [ -n "$OMNI_API_KEY" ]; then echo "CALLBACK=1" >> "$GITHUB_ENV"; echo "Automatic call-back is ON (OmniDimension agent: ${OMNI_AGENT_ID:-found or created by name in the API key's account})."; else echo "::notice::Automatic call-back is off: add the OMNI_API_KEY secret to switch it on."; fi
+          if [ -n "$OMNI_API_KEY" ]; then echo "CALLBACK=1" >> "$GITHUB_ENV"; echo "Automatic call-back is ON (OmniDimension agent: ${OMNI_AGENT_ID:-found or created by name in the API key account})."; else echo "::notice::Automatic call-back is off: add the OMNI_API_KEY secret to switch it on."; fi
           npx wrangler secret bulk secrets.json; rm -f secrets.json
           sleep 5; curl -sf "$URL/" >/dev/null && echo "Email OTP server is live: $URL"
           echo "OTP_URL=$URL" >> "$GITHUB_ENV"

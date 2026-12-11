@@ -206,25 +206,31 @@ async function callback(req, env) {
   const body = await req.json().catch(() => ({}));
   const id = String(body.enquiryId || "");
   if (!/^[A-Za-z0-9]{10,40}$/.test(id)) return [400, { error: "bad-request" }];
+  // The admin's "AI call now" button: signed in as admin, no time window or rate limits, and the exact reason on failure.
+  const bearer = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  const admin = bearer ? (await verifyIdToken(bearer, env))?.admin === true : false;
+  if (bearer && !admin) return [403, { error: "admin-only", message: "Only the admin can place this call." }];
   const site = (await fsGet("settings/site", env)) || {};
-  if (site.callbackOn === false) return [200, { queued: false, reason: "off", message: "Thank you. The academy will call you back." }];
+  if (site.callbackOn === false && !admin) return [200, { queued: false, reason: "off", message: "Thank you. The academy will call you back." }];
   const enq = await fsGet("enquiries/" + id, env, true);
   if (!enq) return [404, { error: "not-found" }];
-  if (enq.autoCall) return [200, { queued: false, reason: "already", message: "We are already calling you." }];
-  if (Date.now() - Number(enq.createdAt || 0) > 10 * 60e3) return [400, { error: "too-old" }];
+  if (enq.autoCall && !admin) return [200, { queued: false, reason: "already", message: "We are already calling you." }];
+  if (Date.now() - Number(enq.createdAt || 0) > 10 * 60e3 && !admin) return [400, { error: "too-old" }];
   const phone = String(enq.phone || "").replace(/\D/g, "").slice(-10);
   if (!/^[6-9]\d{9}$/.test(phone)) { await fsPatch("enquiries/" + id, { autoCall: "skipped: not an Indian mobile number" }, env); return [400, { error: "bad-phone", message: "Please enter a 10-digit Indian mobile number." }]; }
 
   const { day, hour } = istParts(), start = Number(env.CALL_FROM_HOUR || 9), end = Number(env.CALL_TO_HOUR || 21);
-  if (hour < start || hour >= end) { await fsPatch("enquiries/" + id, { autoCall: "after hours: call manually" }, env); return [200, { queued: false, reason: "after-hours", message: `Thank you. The academy calls between ${start} am and ${end - 12} pm, so you will get a call in the morning.` }]; }
+  if (!admin && (hour < start || hour >= end)) { await fsPatch("enquiries/" + id, { autoCall: "after hours: call manually" }, env); return [200, { queued: false, reason: "after-hours", message: `Thank you. The academy calls between ${start} am and ${end - 12} pm, so you will get a call in the morning.` }]; }
   const ip = req.headers.get("cf-connecting-ip") || "unknown";
   const kPhone = "cbp:" + phone, kIp = `cbi:${day}:${ip}`, kDay = "cbd:" + day;
-  if (await env.OTP.get(kPhone)) { await fsPatch("enquiries/" + id, { autoCall: "skipped: called in the last 6 hours" }, env); return [200, { queued: false, reason: "recent", message: "We called this number a short while ago. The academy will reach you soon." }]; }
+  if (!admin && await env.OTP.get(kPhone)) { await fsPatch("enquiries/" + id, { autoCall: "skipped: called in the last 6 hours" }, env); return [200, { queued: false, reason: "recent", message: "We called this number a short while ago. The academy will reach you soon." }]; }
   const ipCount = Number(await env.OTP.get(kIp) || 0), dayCount = Number(await env.OTP.get(kDay) || 0), cap = Number(env.CALLBACK_DAILY_LIMIT || 20);
-  if (ipCount >= 3 || dayCount >= cap) { await fsPatch("enquiries/" + id, { autoCall: "skipped: daily limit reached" }, env); return [200, { queued: false, reason: "limit", message: "Thank you. The academy will call you back soon." }]; }
-  await env.OTP.put(kPhone, "1", { expirationTtl: 6 * 3600 });
-  await env.OTP.put(kIp, String(ipCount + 1), { expirationTtl: 86400 });
-  await env.OTP.put(kDay, String(dayCount + 1), { expirationTtl: 2 * 86400 });
+  if (!admin && (ipCount >= 3 || dayCount >= cap)) { await fsPatch("enquiries/" + id, { autoCall: "skipped: daily limit reached" }, env); return [200, { queued: false, reason: "limit", message: "Thank you. The academy will call you back soon." }]; }
+  if (!admin) {
+    await env.OTP.put(kPhone, "1", { expirationTtl: 6 * 3600 });
+    await env.OTP.put(kIp, String(ipCount + 1), { expirationTtl: 86400 });
+    await env.OTP.put(kDay, String(dayCount + 1), { expirationTtl: 2 * 86400 });
+  }
 
   // Up-to-date facts for the agent, read from the public website data so admin edits apply at once.
   const [plans, courses] = await Promise.all([fsList("plans", env), fsList("courses", env)]);
@@ -248,18 +254,23 @@ async function callback(req, env) {
   }
   if (!r.ok || j.success === false) {
     console.log("omni dispatch failed", r.status, JSON.stringify(j));
-    await env.OTP.delete(kPhone);
+    if (!admin) { // a call that never went out does not count against the limits
+      await env.OTP.delete(kPhone);
+      await env.OTP.put(kIp, String(ipCount), { expirationTtl: 86400 });
+      await env.OTP.put(kDay, String(dayCount), { expirationTtl: 2 * 86400 });
+    }
     if (agentId && !env.OMNI_AGENT_ID && (r.status === 404 || /agent/i.test(JSON.stringify(j)))) await env.OTP.delete(await agentKey(env)); // look it up again next time
     const why = r.status === 401 || r.status === 403 ? "OmniDimension API key is wrong or expired"
       : r.status === 402 ? "OmniDimension balance is empty"
       : r.status === 404 ? "OmniDimension agent not found for this API key"
       : "call service error " + r.status;
     const said = String(j.message || j.error || j.detail || "").replace(/\s+/g, " ").slice(0, 120);
-    await fsPatch("enquiries/" + id, { autoCall: `failed (${why}${said ? ": " + said : ""}): call manually` }, env);
-    return [200, { queued: false, reason: "failed", message: "Thank you. The academy will call you back soon." }];
+    const detail = `${why}${said ? ": " + said : ""}`;
+    await fsPatch("enquiries/" + id, { autoCall: `failed (${detail}): call manually` }, env);
+    return [200, { queued: false, reason: "failed", message: admin ? "Call not placed: " + detail : "Thank you. The academy will call you back soon." }];
   }
   await fsPatch("enquiries/" + id, { autoCall: "placed", autoCallAt: Date.now(), autoCallRequest: String(j.requestId || "") }, env);
-  return [200, { queued: true, message: "Thank you! You will get a call from the academy within a minute." }];
+  return [200, { queued: true, message: admin ? "AI call placed. The phone should ring within a minute." : "Thank you! You will get a call from the academy within a minute." }];
 }
 
 /* ---------- OmniDimension call agent ---------- */
