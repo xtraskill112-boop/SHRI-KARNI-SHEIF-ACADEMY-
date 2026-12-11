@@ -114,7 +114,7 @@ function dash() {
     <div class="quick">
       <a class="qa ${pending.length ? "hot" : ""}" href="#/admin/payments"><span>${ic("rupee")}</span><b>Approve payments</b>${pending.length ? `<i>${pending.length}</i>` : ""}</a>
       <a class="qa" href="#/admin/students"><span>${ic("users")}</span><b>Give access</b></a>
-      <button class="qa" data-action="new-course"><span>${ic("plus")}</span><b>Add course</b></button>
+      <a class="qa" href="#/admin/courses"><span>${ic("video")}</span><b>Lessons & videos</b></a>
       <a class="qa" href="#/admin/notify"><span>${ic("bell")}</span><b>Send notice</b></a>
       <a class="qa ${newEq.length ? "hot" : ""}" href="#/admin/enquiries"><span>${ic("chat")}</span><b>Enquiries</b>${newEq.length ? `<i>${newEq.length}</i>` : ""}</a>
       <a class="qa" href="#/admin/website"><span>${ic("sliders")}</span><b>Edit website</b></a>
@@ -256,11 +256,11 @@ actions.block = async b => { const raw = S.adm.access[b.dataset.uid] || {}; awai
 
 /* ---------- courses ---------- */
 function courses() {
-  return top("Courses", `${S.courses.length} courses · ${S.courses.reduce((a, c) => a + c.lessons.length, 0)} lessons`, `<button class="btn btn-primary btn-sm" data-action="new-course">${ic("plus")}New course</button>`) + `
+  return top("Courses", `${S.courses.length} courses · ${S.courses.reduce((a, c) => a + c.lessons.length, 0)} lessons · open a course to add lessons and videos`, `<button class="btn btn-primary btn-sm" data-action="new-course">${ic("plus")}New course</button>`) + `
     ${S.courses.some(c => c.sample) ? `<div class="notice wait" style="margin:0 0 1rem"><p>${ic("info")}${S.courses.filter(c => c.sample).length} sample course(s) are on the website and are labelled “Sample”. Edit and save a course to make it yours, or remove all sample courses at once.</p><button class="btn btn-ghost btn-sm" data-action="remove-samples">Remove sample courses</button></div>` : ""}
     ${S.courses.length ? `<div class="admin-courses">${S.courses.map((c, i) => `<div class="ac-row"><div class="ac-head"><span class="photo">${cover(c)}</span>
       <div style="min-width:0"><span class="hi">${esc(c.hi || "")}</span><h2 class="ac-title">${esc(c.title)}${c.sample ? ` <span class="sample-tag">Sample</span>` : ""}</h2><span class="muted num" style="font-size:.88rem">${c.lessons.length} lessons · ${c.isFree ? "Free course" : c.price > 0 ? `${inr(c.price)} alone · in all plans` : "In all plans"}${c.published ? "" : " · Hidden"}</span></div>
-      <div class="acts"><button class="btn btn-ghost btn-sm" data-action="move-course" data-id="${esc(c.id)}" data-dir="-1" ${i ? "" : "disabled"} aria-label="Move up">↑</button><button class="btn btn-ghost btn-sm" data-action="move-course" data-id="${esc(c.id)}" data-dir="1" ${i < S.courses.length - 1 ? "" : "disabled"} aria-label="Move down">↓</button><label class="toggle"><input type="checkbox" data-change="publish" data-id="${esc(c.id)}" ${c.published ? "checked" : ""}>${c.published ? "On website" : "Hidden"}</label><a class="btn btn-primary btn-sm" href="#/admin/course/${esc(c.id)}">Edit</a></div></div></div>`).join("")}</div>`
+      <div class="acts"><button class="btn btn-ghost btn-sm" data-action="move-course" data-id="${esc(c.id)}" data-dir="-1" ${i ? "" : "disabled"} aria-label="Move up">↑</button><button class="btn btn-ghost btn-sm" data-action="move-course" data-id="${esc(c.id)}" data-dir="1" ${i < S.courses.length - 1 ? "" : "disabled"} aria-label="Move down">↓</button><label class="toggle"><input type="checkbox" data-change="publish" data-id="${esc(c.id)}" ${c.published ? "checked" : ""}>${c.published ? "On website" : "Hidden"}</label><a class="btn btn-primary btn-sm" href="#/admin/course/${esc(c.id)}">${ic("video")}Lessons & videos</a></div></div></div>`).join("")}</div>`
       : `<div class="empty-state">${ic("book")}<b>No courses yet</b><p>Create your first course, or load the starter content from the dashboard.</p><button class="btn btn-primary" data-action="new-course">${ic("plus")}New course</button></div>`}`;
 }
 actions["new-course"] = async () => {
@@ -288,13 +288,19 @@ function courseEditor(cid) {
   return top(esc(c.title), `<a href="#/admin/courses" class="text-link">${ic("back")} All courses</a>`, `<a class="btn btn-ghost btn-sm" href="#/course/${esc(c.id)}" target="_blank">${ic("eye")}Preview</a>`) + `
   <div class="ed-grid">
     <div style="display:grid;gap:1rem">
-      <div class="panel"><div class="panel-head"><h2>Lessons <span class="muted num" style="font-weight:600">(${c.lessons.length})</span></h2></div>
+      <ol class="how-steps" aria-label="How to add a lesson">
+        <li><span>1</span><b>Add a lesson</b><small>Title, length and video link</small></li>
+        <li><span>2</span><b>Open it below</b><small>Add the recipe and notes</small></li>
+        <li><span>3</span><b>Save lesson</b><small>It shows on the website at once</small></li>
+      </ol>
+      <div class="panel"><div class="panel-head"><h2>Lessons <span class="muted num" style="font-weight:600">(${c.lessons.length})</span></h2><button type="button" class="btn btn-ok btn-sm" data-action="go-add-lesson">${ic("plus")}Add lesson</button></div>
         ${ui.contents[cid] === "loading" ? `<div class="boot" style="min-height:100px"><div class="spinner"></div></div>` : ""}
         <div>${c.lessons.map((l, i) => lessonEditor(c, l, i, cts[l.id] || {})).join("") || `<p class="empty">No lessons yet. Add the first one below.</p>`}</div>
-        <form class="form" data-form="add-lesson" data-cid="${esc(c.id)}" style="border-top:1px dashed var(--line);padding-top:1rem" novalidate><b>Add a lesson</b>
+        <form class="form add-lesson" id="add-lesson" data-form="add-lesson" data-cid="${esc(c.id)}" novalidate><h3>${ic("plus")}Add a new lesson</h3>
           <div class="form-row"><div class="field"><label for="al-t">Lesson title</label><input class="input" id="al-t" name="t" placeholder="e.g. Dal Baati Churma" maxlength="120"></div><div class="field"><label for="al-d">Length (minutes)</label><input class="input num" id="al-d" name="dur" inputmode="numeric" placeholder="20"></div></div>
+          <div class="field"><label for="al-v">Video link <span class="muted">(YouTube Unlisted, Google Drive or Vimeo; you can add it later)</span></label><input class="input" id="al-v" name="video" placeholder="https://youtu.be/…" data-vcheck="new" autocomplete="off"><span class="vcheck" id="vc-new">${videoStatus("")}</span></div>
           <label class="check"><input type="checkbox" name="free"> Free demo lesson (anyone can watch)</label>
-          <p class="form-msg bad" data-err hidden></p><div><button class="btn btn-ok btn-sm" type="submit">${ic("plus")}Add lesson</button></div></form>
+          <p class="form-msg bad" data-err hidden></p><div><button class="btn btn-ok" type="submit">${ic("plus")}Add lesson</button></div></form>
       </div>
     </div>
     <div style="display:grid;gap:1rem;align-content:start">
@@ -364,7 +370,15 @@ forms["add-lesson"] = async f => {
   const c = S.courses.find(x => x.id === f.dataset.cid);
   if (!v(f, "t")) return setErr(f, "Give the lesson a title.");
   const l = { id: "l" + rid().slice(0, 6), t: v(f, "t"), dur: Math.min(600, Number(digits(v(f, "dur"))) || 0), free: f.elements.free.checked };
-  try { await saveCourse({ ...c, lessons: [...c.lessons, l] }); if (ui.contents[c.id] && ui.contents[c.id] !== "loading") ui.contents[c.id][l.id] = {}; ui.openLesson = `${c.id}/${l.id}`; f.reset(); setErr(f, ""); toast("Lesson added. Now add its video and recipe."); }
+  const video = v(f, "video");
+  if (video && !videoSource(video)) return setErr(f, "This video link won't play. Use a YouTube, Google Drive or Vimeo link, or leave it empty for now.");
+  try {
+    await saveCourse({ ...c, lessons: [...c.lessons, l] });
+    if (video) await saveContent(c.id, l.id, { video });
+    if (ui.contents[c.id] && ui.contents[c.id] !== "loading") ui.contents[c.id][l.id] = video ? { video } : {};
+    ui.openLesson = `${c.id}/${l.id}`; f.reset(); setErr(f, "");
+    toast(video ? "Lesson added with its video. Add the recipe below if you like." : "Lesson added. Add its video link and recipe below.");
+  }
   catch (e) { setErr(f, friendly(e)); }
 };
 forms.lesson = async f => {
@@ -633,4 +647,5 @@ export async function prepAdmin() {
   });
   if (S.isAdmin && S.gateway === null) await gatewayStatus();
 }
+actions["go-add-lesson"] = () => { const f = document.getElementById("add-lesson"); if (!f) return; f.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => document.getElementById("al-t")?.focus({ preventScroll: true }), 350); };
 actions["admin-menu"] = () => { const a = document.querySelector(".admin"); if (!a) return; const open = a.classList.toggle("drawer-open"); a.querySelector(".adm-menu")?.setAttribute("aria-expanded", String(open)); if (open) a.querySelector(".admin-nav a")?.focus(); };
