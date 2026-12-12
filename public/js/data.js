@@ -150,7 +150,11 @@ const friendly = e => ({
   "auth/email-already-in-use": "An account with this email already exists. Log in instead.", "auth/weak-password": "Use at least 6 characters for the password.",
   "auth/invalid-email": "That email address doesn't look right.", "auth/too-many-requests": "Too many tries. Wait a minute and try again.",
   "auth/popup-closed-by-user": "Google sign-in was closed.", "auth/operation-not-allowed": "This sign-in method is not switched on yet.",
-  "auth/network-request-failed": "No internet connection. Please try again.", "permission-denied": "You don't have permission to do that."
+  "auth/network-request-failed": "No internet connection. Please try again.", "permission-denied": "You don't have permission to do that.",
+  USER_CANCELED: "The fingerprint check was cancelled or timed out. Please try again.", ALREADY_REGISTERED: "Fingerprint login is already on for this device.",
+  SENSOR_UNAVAILABLE: "This device has no fingerprint or face unlock that the browser can use.", BIOMETRIC_NOT_CONFIGURED: "Set up a fingerprint or screen lock in your phone's settings first.",
+  INSECURE_CONTEXT: "Fingerprint login works only on the academy's own website address.", UNSUPPORTED_ENVIRONMENT: "This browser does not support fingerprint login. Try Chrome or Safari.",
+  NETWORK_ERROR: "Could not reach the login server. Check your internet and try again."
 }[e.code] || e.message?.replace(/^Firebase: /, "") || "Something went wrong.");
 export { friendly };
 
@@ -208,6 +212,41 @@ async function refreshVerified() {
 }
 export const sendEmailOtp = () => otpCall("/send");
 export const verifyEmailOtp = code => otpCall("/verify", { code });
+/* ---------- fingerprint / face login (ez-fingerprint + the same Cloudflare Worker) ---------- */
+const fpUrl = () => otpBase() + "/fingerprint";
+let fpLib = null;
+const fpLoad = () => fpLib || (fpLib = import("./vendor/ez-fingerprint.js"));
+const FP_EMAIL = "skca-fp-email"; // remembered on this device only, to show the fingerprint button with the email filled in
+export const fingerprintEmail = () => { try { return localStorage.getItem(FP_EMAIL) || ""; } catch (e) { return ""; } };
+const rememberFp = email => { try { email ? localStorage.setItem(FP_EMAIL, email) : localStorage.removeItem(FP_EMAIL); } catch (e) {} };
+export const fingerprintReady = () => !!otpBase() && S.settings.fingerprintOn !== false;
+/** True when the site has fingerprint login and this device has a fingerprint / face / PIN unlock the browser can use. */
+export async function fingerprintAvailable() {
+  if (!fingerprintReady()) return false;
+  try { return await (await fpLoad()).isFingerprintAvailable(); } catch (e) { return false; }
+}
+export async function turnOnFingerprint() {
+  const lib = await fpLoad(), u = auth.currentUser;
+  const r = await lib.registerFingerprint(u.email.toLowerCase(), { endpointUrl: fpUrl(), headers: { authorization: "Bearer " + await u.getIdToken() }, credentials: "omit" });
+  rememberFp(u.email.toLowerCase());
+  return r;
+}
+export async function fingerprintLogin(email) {
+  const lib = await fpLoad();
+  const r = await lib.loginWithFingerprint(email.trim().toLowerCase(), { endpointUrl: fpUrl(), credentials: "omit" });
+  await A.signInWithCustomToken(auth, r.token);
+  rememberFp(email.trim().toLowerCase());
+  return auth.currentUser;
+}
+async function fpCall(path) {
+  const r = await fetch(fpUrl() + path, { method: "POST", headers: { authorization: "Bearer " + await auth.currentUser.getIdToken(), "content-type": "application/json" }, body: "{}" });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.error || "Something went wrong. Please try again."), { code: j.code });
+  return j;
+}
+export const fingerprintDevices = async () => (await fpCall("/status")).devices || [];
+export async function turnOffFingerprint() { await fpCall("/remove"); rememberFp(""); }
+
 export const saveProfile = p => setDoc(doc(db, "users", S.user.uid), { name: p.name.trim(), phone: digits(p.phone), city: (p.city || "").trim() }, { merge: true });
 export const markSeen = () => S.user && S.profile && updateDoc(doc(db, "users", S.user.uid), { seenAt: Date.now() }).catch(() => {});
 

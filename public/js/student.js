@@ -1,5 +1,5 @@
 // Student area: dashboard, lesson player, payments, notifications, profile, certificate.
-import { S, needsEmailOtp, accessOf, canOpenCourse, canOpenLesson, courseProgress, doneMap, loadContent, markDone, setLast, saveProfile, markSeen, changePassword, friendly } from "./data.js";
+import { S, needsEmailOtp, accessOf, canOpenCourse, canOpenLesson, courseProgress, doneMap, loadContent, markDone, setLast, saveProfile, markSeen, changePassword, friendly, fingerprintAvailable, fingerprintDevices, turnOnFingerprint, turnOffFingerprint, fingerprintEmail } from "./data.js";
 import { esc, inr, fdate, ftime, digits, prettyPhone, hrs, totalMinutes, ic, cover, toast, videoSource } from "./ui.js";
 import { page, go, activePlans, unreadCount, emptyBox } from "./site.js";
 
@@ -180,8 +180,47 @@ export function viewProfile() {
         <div class="field"><label for="pw-cur">Current password</label><input class="input" id="pw-cur" name="current" type="password" autocomplete="current-password"></div>
         <div class="field"><label for="pw-new">New password</label><input class="input" id="pw-new" name="next" type="password" autocomplete="new-password" minlength="6"><span class="hint">At least 6 characters.</span></div>
         <p class="form-msg bad" data-err role="alert" hidden></p><div><button class="btn btn-ghost" type="submit">Update password</button></div></form>` : ""}
+      ${passwordLogin ? `<section class="card form fp-card" id="fp-card" aria-labelledby="fp-h" ${fp.state === "none" ? "hidden" : ""}>${fpCardBody()}</section>` : ""}
     </div>`);
 }
+/* fingerprint / face login card: filled in after render (needs the device check and the server) */
+const fp = { state: "loading", devices: [], available: false, uid: "", at: 0 };
+function fpCardBody() {
+  const n = fp.devices.length, here = n > 0 && !!S.user && fingerprintEmail() === (S.user.email || "").toLowerCase(); // this phone is one of them
+  const list = n ? `<ul class="fp-list">${fp.devices.map(d => `<li>${ic("finger")}<span><b>${esc(d.device)}</b><small class="muted">Added ${fdate(d.addedAt)}${d.usedAt ? " · last used " + fdate(d.usedAt) : ""}</small></span></li>`).join("")}</ul>` : "";
+  return `<h2 id="fp-h" style="font-size:1.3rem">${ic("finger")} Fingerprint login</h2>
+    <p class="muted" style="margin:0">Log in with your phone's fingerprint or face unlock instead of typing your password. Your fingerprint stays on your phone; the academy never sees it.</p>
+    ${fp.state === "loading" ? `<p class="muted" style="margin:0">Checking this device…</p>` : `
+    <p style="margin:0"><span class="chip dot ${n ? "ok" : ""}">${n ? `On for ${n} device${n > 1 ? "s" : ""}` : "Off"}</span></p>${list}
+    ${here ? `<p class="hint" style="margin:0">This device is set up. On the login page, tap "Log in with fingerprint".</p>` : ""}
+    ${fp.available ? "" : `<p class="hint" style="margin:0">This device has no fingerprint or face unlock the browser can use. Open the website on your phone to turn it on there.</p>`}
+    <p class="form-msg bad" data-err role="alert" hidden></p>
+    <div class="row-btns">${fp.available && !here ? `<button type="button" class="btn btn-primary" data-action="fp-on">${ic("finger")}${n ? "Add this device" : "Turn on fingerprint login"}</button>` : ""}${n ? `<button type="button" class="btn btn-ghost" data-action="fp-off">Turn off on all devices</button>` : ""}</div>`}`;
+}
+const paintFp = () => { const el = document.getElementById("fp-card"); if (el) { el.innerHTML = fpCardBody(); el.hidden = fp.state === "none"; } };
+export async function prepFingerprintCard() {
+  if (!document.getElementById("fp-card") || fp.busy || !S.user) return;
+  if (fp.uid === S.user.uid && Date.now() - fp.at < 60e3) return; // fresh enough: live re-renders keep the last result
+  if (fp.uid !== S.user.uid) { Object.assign(fp, { state: "loading", devices: [], uid: S.user.uid }); paintFp(); }
+  fp.busy = true; fp.at = Date.now();
+  try {
+    fp.available = await fingerprintAvailable();
+    fp.devices = await fingerprintDevices().catch(() => null);
+    fp.state = fp.devices === null ? "none" : "ready"; // server not set up yet: hide the card
+    fp.devices = fp.devices || [];
+  } finally { fp.busy = false; }
+  paintFp();
+}
+actions["fp-on"] = async b => {
+  const card = b.closest(".fp-card"); b.classList.add("busy"); b.disabled = true;
+  try { await turnOnFingerprint(); fp.devices = await fingerprintDevices(); paintFp(); toast("Fingerprint login is on. Next time, tap \"Log in with fingerprint\"."); }
+  catch (e) { setErr(card, friendly(e)); b.classList.remove("busy"); b.disabled = false; }
+};
+actions["fp-off"] = async b => {
+  const card = b.closest(".fp-card"); b.disabled = true;
+  try { await turnOffFingerprint(); fp.devices = []; paintFp(); toast("Fingerprint login is off. Use your password to log in."); }
+  catch (e) { setErr(card, friendly(e)); b.disabled = false; }
+};
 const setErr = (f, msg, cls = "bad") => { const el = f.querySelector("[data-err]"); el.className = "form-msg " + cls; el.textContent = msg; el.hidden = !msg; };
 forms.profile = async f => {
   const name = f.elements.name.value.trim();

@@ -1,6 +1,7 @@
 // Email OTP + automatic call-back server for Shri Karni Chef Academy (Cloudflare Worker, free plan).
 //
 // POST /callback {enquiryId}                                       → an OmniDimension voice agent calls the visitor back
+// POST /fingerprint/...                                            → fingerprint / Face ID login (see fingerprint.js)
 //
 // POST /send    Authorization: Bearer <Firebase ID token>        → emails a 6-digit code to the signed-in user's email
 // POST /verify  Authorization: Bearer <Firebase ID token> {code} → checks it and marks the email verified in Firebase Auth
@@ -14,6 +15,7 @@
 
 const CODE_TTL = 5 * 60 * 1000, RESEND_AFTER = 60 * 1000, MAX_TRIES = 5, MAX_SENDS_PER_HOUR = 8;
 import { AGENT_NAME, agentBodies } from "./omni-agent.js";
+import { fingerprint } from "./fingerprint.js";
 const enc = new TextEncoder();
 
 export default {
@@ -26,9 +28,11 @@ export default {
       if (url.pathname === "/" && req.method === "GET") return reply(200, { ok: true, service: "email-otp" });
       if (url.pathname === "/__test/last" && env.MAIL_MODE === "log" && env.AUTH_EMULATOR_HOST) // local tests only
         return reply(200, { code: await env.OTP.get("last:" + url.searchParams.get("uid")) });
-      if (req.method !== "POST" || !["/send", "/verify", "/callback"].includes(url.pathname)) return reply(404, { error: "not-found" });
+      const fp = req.method === "POST" && url.pathname.startsWith("/fingerprint/");
+      if (req.method !== "POST" || !(fp || ["/send", "/verify", "/callback"].includes(url.pathname))) return reply(404, { error: "not-found" });
       if (!cors["access-control-allow-origin"]) return reply(403, { error: "origin-not-allowed" });
       if (url.pathname === "/callback") return reply(...await callback(req, env));
+      if (fp) return reply(...await fingerprint(req, env, url.pathname.slice("/fingerprint/".length), { verifyIdToken, fsGet, fsPatch, serviceAccount, b64url }));
 
       const user = await verifyIdToken((req.headers.get("authorization") || "").replace(/^Bearer\s+/i, ""), env);
       if (!user) return reply(401, { error: "sign-in-required", message: "Please log in again." });

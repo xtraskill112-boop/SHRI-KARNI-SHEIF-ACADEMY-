@@ -79,6 +79,8 @@ function render() {
   if (p === "learn") stu.hydrateLesson();
   if (p === "checkout") site.prepCheckout(rerender);
   if (p === "verify-email") site.prepVerify();
+  if (p === "login") site.prepFingerprintLogin();
+  if (p === "profile") stu.prepFingerprintCard(rerender);
   if (p === "admin") adm.prepAdmin().then(() => { if (S.gateway && route.parts[1] === "website" && document.querySelector('[data-form="pay"]') && !app.dataset.gw) { app.dataset.gw = 1; rerender(); } });
 }
 const rerender = () => render();

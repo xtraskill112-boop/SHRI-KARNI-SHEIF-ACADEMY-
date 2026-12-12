@@ -1,5 +1,5 @@
 // Public website: header, footer, home, course page, sign-in pages, checkout.
-import { S, canOpenCourse, canOpenLesson, accessOf, courseProgress, needsEmailOtp, sendEmailOtp, verifyEmailOtp, register, login, googleLogin, resetPassword, logout, sendEnquiry, submitUpiPayment, callbackEnabled, requestCallback, gatewayStatus, createOrder, verifyPayment, friendly } from "./data.js";
+import { S, canOpenCourse, canOpenLesson, accessOf, courseProgress, needsEmailOtp, sendEmailOtp, verifyEmailOtp, register, login, googleLogin, resetPassword, logout, sendEnquiry, submitUpiPayment, callbackEnabled, requestCallback, fingerprintAvailable, fingerprintLogin, fingerprintEmail, gatewayStatus, createOrder, verifyPayment, friendly } from "./data.js";
 import { esc, inr, fdate, digits, prettyPhone, hrs, totalMinutes, ic, avatar, cover, dishSVG, courseTheme, CATEGORIES, logoHTML, toast, qrSVG, smooth } from "./ui.js";
 
 export const go = h => { if (location.hash !== h) location.hash = h; else window.dispatchEvent(new HashChangeEvent("hashchange")); };
@@ -338,11 +338,12 @@ export function viewLogin(next) {
   if (S.user) { go(next ? "#/" + next : "#/dashboard"); return ""; }
   return authShell(`<form class="auth-card" data-form="login" data-next="${esc(next || "")}" novalidate>
     <div><h1>Welcome back</h1><p class="sub">Log in to continue your classes.</p></div>
-    <div class="field"><label for="li-email">Email</label><input class="input" id="li-email" name="email" type="email" autocomplete="email" required placeholder="you@example.com"></div>
+    <div class="field"><label for="li-email">Email</label><input class="input" id="li-email" name="email" type="email" autocomplete="email" required placeholder="you@example.com" value="${esc(fingerprintEmail())}"></div>
     ${pwField("li-pass", "Password", "current-password")}
     <div class="small-links end"><a href="#/forgot">Forgot password?</a></div>
     <p class="form-msg bad" data-err role="alert" hidden></p>
     <button class="btn btn-dark btn-lg btn-block" type="submit">Log in</button>
+    <button type="button" class="btn btn-outline btn-lg btn-block fp-btn" data-action="fp-login" hidden>${ic("finger")}Log in with fingerprint</button>
     ${googleBtn(next)}
     <p class="switch">New here? <a href="#/register${next ? "?next=" + encodeURIComponent(next) : ""}">Create a free account</a></p>
   </form>`);
@@ -511,6 +512,19 @@ forms.enquiry = async f => {
     f.reset(); setErr(f, msg, "ok");
   }
   catch (e) { setErr(f, friendly(e)); } finally { busy(f, false); }
+};
+/** Login page: show the fingerprint button only on devices that can use it. */
+export async function prepFingerprintLogin() {
+  const btn = document.querySelector('[data-action="fp-login"]');
+  if (btn && await fingerprintAvailable()) btn.hidden = false;
+}
+actions["fp-login"] = async b => {
+  const f = b.closest("form");
+  clearInvalid(f);
+  if (!EMAIL.test(val(f, "email"))) return invalid(f, "email", "Enter your email, then use your fingerprint.");
+  b.classList.add("busy"); b.disabled = true; setErr(f, "");
+  try { await fingerprintLogin(val(f, "email")); toast("Welcome back!"); go(nextHash(f)); }
+  catch (e) { setErr(f, friendly(e)); b.classList.remove("busy"); b.disabled = false; }
 };
 forms.login = async f => {
   clearInvalid(f);
