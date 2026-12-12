@@ -190,7 +190,8 @@ async function fsGet(path, env, auth) {
   const r = await fetch(`${FS(env.FIREBASE_PROJECT_ID, env)}/${path}`, auth ? { headers: { authorization: await fsAuth(env) } } : {});
   if (r.status === 404) return null;
   if (!r.ok) throw new Error("firestore " + r.status + " " + await r.text());
-  return fsObj((await r.json()).fields);
+  const j = await r.json();
+  return Object.assign(fsObj(j.fields), { __created: Date.parse(j.createTime) || 0 }); // server time, can't be faked by the browser
 }
 async function fsList(path, env) {
   const r = await fetch(`${FS(env.FIREBASE_PROJECT_ID, env)}/${path}?pageSize=50`, { headers: { authorization: await fsAuth(env) } });
@@ -219,7 +220,7 @@ async function callback(req, env) {
   const enq = await fsGet("enquiries/" + id, env, true);
   if (!enq) return [404, { error: "not-found" }];
   if (enq.autoCall && !admin) return [200, { queued: false, reason: "already", message: "We are already calling you." }];
-  if (Date.now() - Number(enq.createdAt || 0) > 10 * 60e3 && !admin) return [400, { error: "too-old" }];
+  if (Date.now() - (enq.__created || 0) > 10 * 60e3 && !admin) return [400, { error: "too-old" }];
   const phone = String(enq.phone || "").replace(/\D/g, "").slice(-10);
   if (!/^[6-9]\d{9}$/.test(phone)) { await fsPatch("enquiries/" + id, { autoCall: "skipped: not an Indian mobile number" }, env); return [400, { error: "bad-phone", message: "Please enter a 10-digit Indian mobile number." }]; }
 

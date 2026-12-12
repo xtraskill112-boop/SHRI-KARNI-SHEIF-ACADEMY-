@@ -157,9 +157,10 @@ jobs:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ steps.gauth.outputs.credentials_file_path }}
         run: |
           node -e '
-            const admin = require("./functions/node_modules/firebase-admin");
-            admin.initializeApp({ projectId: process.env.PROJECT_ID });
-            const ref = admin.firestore().doc("settings/site"), otp = process.env.OTP_URL || "";
+            const r = require("module").createRequire(require("path").resolve("functions/package.json"));
+            const { initializeApp } = r("firebase-admin/app"), { getFirestore } = r("firebase-admin/firestore");
+            initializeApp({ projectId: process.env.PROJECT_ID });
+            const ref = getFirestore().doc("settings/site"), otp = process.env.OTP_URL || "";
             ref.get().then(s => {
               const d = { storage: process.env.STORAGE === "1" };
               if (otp) { d.otpUrl = otp; if (s.get("otpOn") === undefined) d.otpOn = true; }

@@ -8,18 +8,19 @@ const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
 process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8080";
 process.env.FIREBASE_AUTH_EMULATOR_HOST = "127.0.0.1:9099";
-const admin = require("../functions/node_modules/firebase-admin");
-admin.initializeApp({ projectId: "demo-skca" });
-const db = admin.firestore();
+const adminRequire = createRequire(new URL("../functions/package.json", import.meta.url)); // firebase-admin lives in functions/
+const { initializeApp } = adminRequire("firebase-admin/app"), { getAuth } = adminRequire("firebase-admin/auth"), { getFirestore, FieldValue } = adminRequire("firebase-admin/firestore");
+initializeApp({ projectId: "demo-skca" });
+const db = getFirestore();
 const BASE = "http://localhost:5050", W = "http://127.0.0.1:8787/fingerprint";
 let fails = 0; const check = (n, ok, x = "") => { console.log(`${ok ? "PASS" : "FAIL"}  ${n}${x ? "  — " + x : ""}`); if (!ok) fails++; };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 await db.doc("settings/site").set({ otpUrl: "http://127.0.0.1:8787", otpOn: false }, { merge: true });
 const email = `fp${Date.now()}@example.com`, password = "secret-123";
-const user = await admin.auth().createUser({ email, password, displayName: "Neha Sharma" });
+const user = await getAuth().createUser({ email, password, displayName: "Neha Sharma" });
 await db.doc("users/" + user.uid).set({ name: "Neha Sharma", phone: "9876543210", email, city: "", createdAt: Date.now(), seenAt: 0 });
-const other = await admin.auth().createUser({ email: "other" + email, password });
+const other = await getAuth().createUser({ email: "other" + email, password });
 const idToken = async (em) => (await (await fetch("http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo-key", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: em, password, returnSecureToken: true }) })).json()).idToken;
 const post = (path, body, token) => fetch(W + path, { method: "POST", headers: { origin: BASE, "content-type": "application/json", ...(token ? { authorization: "Bearer " + token } : {}) }, body: JSON.stringify(body || {}) });
 
@@ -29,6 +30,8 @@ async function phone(withSensor = true) {
   const ctx = await b.newContext({ viewport: { width: 412, height: 860 } });
   const p = await ctx.newPage();
   p.on("pageerror", e => errs.push(e.message));
+  p.on("console", m => { if (/^CSP blocked/.test(m.text())) errs.push(m.text()); });
+  await p.addInitScript(() => document.addEventListener("securitypolicyviolation", e => console.error(`CSP blocked ${e.blockedURI} (${e.violatedDirective})`)));
   if (withSensor) {
     const cdp = await ctx.newCDPSession(p);
     await cdp.send("WebAuthn.enable");
@@ -85,7 +88,7 @@ const st = await (await post("/status", {}, tok)).json();
 check("The student's own device list is available", st.devices?.length === 1 && /Linux|Android|Device/.test(st.devices[0].device), JSON.stringify(st));
 const peek = await p.evaluate(async () => { const { db } = await import("/js/fb.js"); const { F } = await import("/js/fb.js"); try { await F.getDocs(F.collection(db, "fingerprints")); return "read"; } catch (e) { return e.code; } });
 check("The website itself cannot read the stored keys", peek === "permission-denied", peek);
-const a = await admin.auth().createUser({ email: "adm" + email, password }); await admin.auth().setCustomUserClaims(a.uid, { admin: true });
+const a = await getAuth().createUser({ email: "adm" + email, password }); await getAuth().setCustomUserClaims(a.uid, { admin: true });
 check("Admin accounts cannot use fingerprint login", (await post("/register/start", { username: "adm" + email }, await idToken("adm" + email))).status === 403);
 
 // 5. A computer without a sensor does not show the button
@@ -103,5 +106,5 @@ check("After turning it off, fingerprint login is refused", after.status === 404
 
 check("No JavaScript errors", errs.length === 0, errs.join(" | "));
 await b.close();
-await db.doc("settings/site").set({ otpUrl: admin.firestore.FieldValue.delete(), otpOn: admin.firestore.FieldValue.delete() }, { merge: true });
+await db.doc("settings/site").set({ otpUrl: FieldValue.delete(), otpOn: FieldValue.delete() }, { merge: true });
 console.log(fails ? `\n${fails} failed` : "\nAll fingerprint checks passed"); process.exit(fails ? 1 : 0);

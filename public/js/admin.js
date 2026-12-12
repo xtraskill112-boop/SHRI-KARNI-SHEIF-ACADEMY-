@@ -68,7 +68,7 @@ function loginView() {
 forms["admin-login"] = async f => {
   if (!v(f, "username") || !f.elements.password.value) return setErr(f, "Enter your username and password.");
   f.querySelector("[type=submit]").classList.add("busy");
-  try { if (S.user) await logout(); await adminLogin(v(f, "username"), f.elements.password.value); toast("Welcome back!"); if (/^#\/admin\/?$/.test(location.hash)) go("#/admin/dash"); }
+  try { if (S.user) await logout(); await adminLogin(v(f, "username"), f.elements.password.value); toast("Welcome back!"); } // #/admin already shows the dashboard; jumping to #/admin/dash here closed any dialog the admin had just opened
   catch (e) { setErr(f, e.code === "not-admin" ? "This account doesn't have admin rights." : e.code === "auth/invalid-credential" ? "Wrong username or password." : friendly(e)); f.querySelector("[type=submit]").classList.remove("busy"); }
 };
 actions["admin-logout"] = async () => { await logout(); toast("Logged out."); go("#/admin"); };

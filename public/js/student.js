@@ -1,6 +1,6 @@
 // Student area: dashboard, lesson player, payments, notifications, profile, certificate.
 import { S, needsEmailOtp, accessOf, canOpenCourse, canOpenLesson, courseProgress, doneMap, loadContent, markDone, setLast, saveProfile, markSeen, changePassword, friendly, fingerprintAvailable, fingerprintDevices, turnOnFingerprint, turnOffFingerprint, fingerprintEmail } from "./data.js";
-import { esc, inr, fdate, ftime, digits, prettyPhone, hrs, totalMinutes, ic, cover, toast, videoSource } from "./ui.js";
+import { esc, inr, fdate, ftime, digits, prettyPhone, hrs, totalMinutes, ic, cover, toast, videoSource, safeUrl } from "./ui.js";
 import { page, go, activePlans, unreadCount, emptyBox } from "./site.js";
 
 export const actions = {}, forms = {};
@@ -161,7 +161,7 @@ export function viewNotifications() {
   const seen = S.profile?.seenAt || 0;
   const all = [...S.notes.mine, ...S.notes.all].sort((a, b) => b.createdAt - a.createdAt);
   setTimeout(markSeen, 1500);
-  return accountPage("notifications", "Notifications", all.length ? `<div class="note-list">${all.map(n => `<div class="note ${n.createdAt > seen ? "unread" : ""}">${ic(n.to === "all" ? "chat" : "bell")}<div><b>${esc(n.title)}</b><p>${esc(n.body)}</p><small class="muted">${ftime(n.createdAt)}${n.createdAt > seen ? " · New" : ""}</small></div>${n.link ? `<a class="btn btn-ghost btn-sm" href="${esc(n.link)}">Open</a>` : ""}</div>`).join("")}</div>`
+  return accountPage("notifications", "Notifications", all.length ? `<div class="note-list">${all.map(n => `<div class="note ${n.createdAt > seen ? "unread" : ""}">${ic(n.to === "all" ? "chat" : "bell")}<div><b>${esc(n.title)}</b><p>${esc(n.body)}</p><small class="muted">${ftime(n.createdAt)}${n.createdAt > seen ? " · New" : ""}</small></div>${n.link ? `<a class="btn btn-ghost btn-sm" href="${esc(safeUrl(n.link))}">Open</a>` : ""}</div>`).join("")}</div>`
     : emptyBox("bell", "No notifications", "Payment confirmations and messages from the academy will appear here."));
 }
 

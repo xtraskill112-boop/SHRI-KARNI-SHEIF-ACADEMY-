@@ -20,6 +20,8 @@ service cloud.firestore {
     }
     function onlyKeys(keys) { return request.resource.data.keys().hasOnly(keys); }
     function text(v, max) { return v is string && v.size() <= max; }
+    function exactKeys(keys) { return request.resource.data.keys().hasOnly(keys) && request.resource.data.keys().hasAll(keys); }
+    function myEmail() { return request.auth.token.get('email', ''); }
 
     // Public website content
     match /settings/{id} { allow read: if true; allow write: if isAdmin(); }
@@ -44,11 +46,14 @@ service cloud.firestore {
 
     match /users/{uid} {
       allow read: if isMe(uid) || isAdmin();
+      // The email saved on the profile must be the account's own login email (the admin panel trusts it).
       allow create: if isMe(uid)
         && onlyKeys(['name', 'phone', 'email', 'city', 'createdAt', 'seenAt'])
         && text(request.resource.data.name, 80) && request.resource.data.name.size() > 0
         && text(request.resource.data.phone, 20)
-        && text(request.resource.data.city, 60);
+        && text(request.resource.data.city, 60)
+        && request.resource.data.email is string && request.resource.data.email.lower() == myEmail().lower()
+        && request.resource.data.createdAt is int && request.resource.data.seenAt is int;
       // emailVerified can only be set to true once Firebase Auth says the email is verified (by the OTP server)
       allow update: if isAdmin() || (isMe(uid)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'phone', 'city', 'seenAt', 'emailVerified'])
@@ -62,13 +67,26 @@ service cloud.firestore {
 
     // Direct UPI payments are created by the student and approved by an admin.
     // Razorpay payments are written only by the Cloud Functions.
+    // Price, access period and name must match what the academy has set, so a student can't ask for
+    // a longer period (months 0 = lifetime for a course) or disguise a cheap item as an expensive one.
     function priceIsRight(d) {
       return (d.kind == 'plan'
+                && get(/databases/$(database)/documents/plans/$(d.itemId)).data.get('active', true) != false
                 && d.amount == get(/databases/$(database)/documents/plans/$(d.itemId)).data.price
-                && d.months == get(/databases/$(database)/documents/plans/$(d.itemId)).data.months)
+                && d.months == get(/databases/$(database)/documents/plans/$(d.itemId)).data.months
+                && d.itemName == get(/databases/$(database)/documents/plans/$(d.itemId)).data.name + ' plan')
           || (d.kind == 'course'
+                && get(/databases/$(database)/documents/courses/$(d.itemId)).data.published == true
                 && d.amount == get(/databases/$(database)/documents/courses/$(d.itemId)).data.price
-                && d.amount > 0);
+                && d.amount > 0
+                && d.months == get(/databases/$(database)/documents/courses/$(d.itemId)).data.get('accessMonths', 0)
+                && d.itemName == get(/databases/$(database)/documents/courses/$(d.itemId)).data.title);
+    }
+    // Payment screenshot: none, a small image stored in the document, or a file in this project's Storage.
+    function proofOk(v) {
+      return v is string && v.size() < 400000
+        && (v == '' || v.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$')
+            || v.matches('^https://firebasestorage[.]googleapis[.]com/v0/b/[^/]+/o/proofs%2F' + request.auth.uid + '%2F.*'));
     }
     // When the admin switches on email OTP, only students with a verified email can submit a payment.
     function emailOk() {
@@ -79,7 +97,13 @@ service cloud.firestore {
     match /payments/{id} {
       allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
       allow create: if signedIn()
+        && exactKeys(['uid', 'name', 'phone', 'email', 'kind', 'itemId', 'itemName', 'amount', 'months', 'method', 'utr', 'proof', 'status', 'createdAt'])
         && request.resource.data.uid == request.auth.uid
+        && text(request.resource.data.name, 80) && text(request.resource.data.phone, 20)
+        && request.resource.data.email is string && request.resource.data.email.lower() == myEmail().lower()
+        && request.resource.data.itemId is string && request.resource.data.itemId.size() <= 60
+        && proofOk(request.resource.data.proof)
+        && request.resource.data.createdAt is int
         && request.resource.data.method == 'upi'
         && request.resource.data.status == 'pending'
         && request.resource.data.utr is string
@@ -93,13 +117,15 @@ service cloud.firestore {
     match /utrs/{utr} {
       allow read, delete: if isAdmin();
       allow create: if signedIn()
+        && exactKeys(['uid', 'paymentId'])
         && request.resource.data.uid == request.auth.uid
         && getAfter(/databases/$(database)/documents/payments/$(request.resource.data.paymentId)).data.utr == utr;
     }
 
     match /progress/{uid} {
       allow read: if isMe(uid) || isAdmin();
-      allow write: if isMe(uid);
+      allow write: if isMe(uid) && request.resource.data.keys().hasOnly(['done', 'last'])
+        && request.resource.data.get('done', {}) is map && request.resource.data.get('last', {}) is map;
     }
 
     match /notifications/{id} {
@@ -113,9 +139,10 @@ service cloud.firestore {
     // Fingerprint login: device public keys, read and written only by the login server (service account).
     match /fingerprints/{id} { allow read, write: if false; }
     match /enquiries/{id} {
-      allow create: if onlyKeys(['name', 'phone', 'msg', 'createdAt', 'status'])
+      allow create: if exactKeys(['name', 'phone', 'msg', 'createdAt', 'status'])
         && text(request.resource.data.name, 80) && request.resource.data.name.size() > 0
-        && text(request.resource.data.phone, 20)
+        && request.resource.data.phone is string && request.resource.data.phone.matches('^[0-9]{10,15}$')
+        && request.resource.data.createdAt is int
         && text(request.resource.data.msg, 1000)
         && request.resource.data.status == 'new';
       allow read, update, delete: if isAdmin();

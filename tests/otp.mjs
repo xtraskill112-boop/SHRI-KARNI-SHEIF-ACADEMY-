@@ -5,9 +5,10 @@ const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
 process.env.FIREBASE_AUTH_EMULATOR_HOST = "127.0.0.1:9099";
 process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8080";
-const admin = require("../functions/node_modules/firebase-admin");
-admin.initializeApp({ projectId: "demo-skca" });
-const db = admin.firestore();
+const adminRequire = createRequire(new URL("../functions/package.json", import.meta.url)); // firebase-admin lives in functions/
+const { initializeApp } = adminRequire("firebase-admin/app"), { getAuth } = adminRequire("firebase-admin/auth"), { getFirestore, FieldValue } = adminRequire("firebase-admin/firestore");
+initializeApp({ projectId: "demo-skca" });
+const db = getFirestore();
 
 const BASE = "http://127.0.0.1:5050", OTP = "http://127.0.0.1:8787", SHOTS = process.env.SHOTS || "test-results";
 let fails = 0;
@@ -30,7 +31,7 @@ await page.fill("#rg-name", "Neha Verma"); await page.fill("#rg-phone", "9876500
 await page.click('[data-form="register"] [type=submit]');
 await page.waitForSelector(".otp-box", { timeout: 15000 });
 check("After sign-up the student is asked to verify the email", page.url().includes("#/verify-email"));
-const uid = (await admin.auth().getUserByEmail(email)).uid;
+const uid = (await getAuth().getUserByEmail(email)).uid;
 await wait(1500);
 const code = await lastCode(uid);
 check("A 6-digit code was generated on the server", /^\d{6}$/.test(code || ""), code);
@@ -62,7 +63,7 @@ check("A wrong code is rejected with tries left", /not right.*4 tries left/i.tes
 await page.type("#otp-0", code.slice(0, 3)); await page.type("#otp-3", code.slice(3)); // typing digit by digit
 await page.waitForSelector('[data-form="upi"]', { timeout: 15000 });
 check("The right code verifies and returns to checkout", page.url().includes("#/checkout/plan/monthly"));
-check("Firebase Auth marks the email verified", (await admin.auth().getUser(uid)).emailVerified === true);
+check("Firebase Auth marks the email verified", (await getAuth().getUser(uid)).emailVerified === true);
 await wait(800);
 check("Student record shows the email as verified", (await db.doc(`users/${uid}`).get()).data().emailVerified === true);
 
@@ -88,6 +89,6 @@ await p2.screenshot({ path: `${SHOTS}/otp-phone.png` });
 
 check("No JavaScript errors", errors.length === 0, errors.join(" | "));
 await browser.close();
-await db.doc("settings/site").set({ otpUrl: admin.firestore.FieldValue.delete(), otpOn: admin.firestore.FieldValue.delete() }, { merge: true });
+await db.doc("settings/site").set({ otpUrl: FieldValue.delete(), otpOn: FieldValue.delete() }, { merge: true });
 console.log(fails ? `\n${fails} check(s) failed` : "\nAll OTP checks passed");
 process.exit(fails ? 1 : 0);

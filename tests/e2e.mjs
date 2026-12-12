@@ -16,10 +16,14 @@ const results = [];
 const check = (name, ok, extra = "") => { results.push({ name, ok }); console.log(`${ok ? "PASS" : "FAIL"}  ${name}${extra ? "  — " + extra : ""}`); };
 const browser = await chromium.launch();
 const errors = [];
+const pages = [];
 const newPage = async (vp = { width: 1360, height: 900 }) => {
   const ctx = await browser.newContext({ viewport: vp });
   const p = await ctx.newPage();
+  pages.push(p);
   p.on("pageerror", e => errors.push(e.message));
+  // Anything the Content-Security-Policy blocks counts as an error, so a too-strict policy can't slip through.
+  await p.addInitScript(() => document.addEventListener("securitypolicyviolation", e => console.error(`CSP blocked ${e.blockedURI} (${e.violatedDirective})`)));
   p.on("console", m => { if (m.type() === "error" && !/favicon|Failed to load resource|permission|PERMISSION_DENIED|net::ERR/i.test(m.text())) errors.push(m.text()); });
   return p;
 };
@@ -189,7 +193,8 @@ try {
   await s.waitForSelector('[data-form="admin-login"]');
   check("Student sees admin login, not the panel", !(await s.$(".admin-nav")));
 } catch (e) {
-  check("Run finished without crashing", false, e.message.split("\n")[0]);
+  check("Run finished without crashing", false, e.message.split("\n").slice(0, 12).join("\n    "));
+  for (const [i, p] of pages.entries()) await p.screenshot({ path: `${SHOTS}/crash-page${i + 1}.png` }).catch(() => {}); // what each page showed when it stopped
 }
 check("No JavaScript errors", errors.length === 0, errors.slice(0, 3).join(" | "));
 await browser.close();

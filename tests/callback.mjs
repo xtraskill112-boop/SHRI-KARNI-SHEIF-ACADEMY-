@@ -5,9 +5,10 @@ import http from "node:http";
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
 process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8080";
-const admin = require("../functions/node_modules/firebase-admin");
-admin.initializeApp({ projectId: "demo-skca" });
-const db = admin.firestore();
+const adminRequire = createRequire(new URL("../functions/package.json", import.meta.url)); // firebase-admin lives in functions/
+const { initializeApp } = adminRequire("firebase-admin/app"), { getAuth } = adminRequire("firebase-admin/auth"), { getFirestore, FieldValue } = adminRequire("firebase-admin/firestore");
+initializeApp({ projectId: "demo-skca" });
+const db = getFirestore();
 const BASE = "http://127.0.0.1:5050", SHOTS = process.env.SHOTS || "test-results";
 let fails = 0; const check = (n, ok, x = "") => { console.log(`${ok ? "PASS" : "FAIL"}  ${n}${x ? "  — " + x : ""}`); if (!ok) fails++; };
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -27,6 +28,8 @@ await db.doc("settings/site").set({ otpUrl: "http://127.0.0.1:8787", callbackRea
 await db.doc("plans/monthly").set({ name: "Monthly", price: 999, months: 1, active: true, order: 0 }, { merge: true });
 
 const b = await chromium.launch(); const p = await b.newPage(); const errs = []; p.on("pageerror", e => errs.push(e.message));
+p.on("console", m => { if (/^CSP blocked/.test(m.text())) errs.push(m.text()); });
+await p.addInitScript(() => document.addEventListener("securitypolicyviolation", e => console.error(`CSP blocked ${e.blockedURI} (${e.violatedDirective})`)));
 await p.goto(BASE + "/#/"); await p.waitForSelector("#eq-name", { timeout: 15000 }); await wait(1200);
 check("Form offers a call within a minute", /Get a call in 1 minute/.test(await p.textContent("#enq-title")) && /AI call assistant/.test(await p.textContent(".consent")));
 const phone = "9" + String(Date.now()).slice(-9);
@@ -77,7 +80,8 @@ check("Failed calls are not counted, and the admin sees why", /API key is wrong/
 // Admin: "AI call now" on any enquiry, with the exact result on screen
 const env2 = { ...process.env, FIREBASE_AUTH_EMULATOR_HOST: "127.0.0.1:9099", FIRESTORE_EMULATOR_HOST: "127.0.0.1:8080", FIREBASE_PROJECT_ID: "demo-skca", ADMIN_USERNAME: "Omkarshing94", ADMIN_PASSWORD: process.env.TEST_ADMIN_PASSWORD || "test-pass-123" };
 require("node:child_process").execFileSync("node", ["scripts/create-admin.mjs"], { env: env2, stdio: "ignore" });
-const ap = await b.newPage(); ap.on("pageerror", e => errs.push(e.message));
+const ap = await b.newPage(); ap.on("pageerror", e => errs.push(e.message)); ap.on("console", m => { if (/^CSP blocked/.test(m.text())) errs.push(m.text()); });
+await ap.addInitScript(() => document.addEventListener("securitypolicyviolation", e => console.error(`CSP blocked ${e.blockedURI} (${e.violatedDirective})`)));
 await ap.goto(BASE + "/#/admin"); await ap.waitForSelector('[data-form="admin-login"]');
 await ap.fill("#ad-user", "Omkarshing94"); await ap.fill("#ad-pass", env2.ADMIN_PASSWORD); await ap.click('[data-form="admin-login"] [type=submit]');
 await ap.waitForSelector(".admin-nav", { timeout: 15000 });
@@ -99,5 +103,5 @@ await db.doc("settings/site").set({ callbackOn: false }, { merge: true }); await
 check("Switched off: form goes back to a normal call-back request", /Book a free call back/.test(await p.textContent("#enq-title")));
 check("No JavaScript errors", errs.length === 0, errs.join(" | "));
 await b.close(); mock.close();
-await db.doc("settings/site").set({ callbackReady: false, callbackOn: admin.firestore.FieldValue.delete(), otpUrl: admin.firestore.FieldValue.delete() }, { merge: true });
+await db.doc("settings/site").set({ callbackReady: false, callbackOn: FieldValue.delete(), otpUrl: FieldValue.delete() }, { merge: true });
 console.log(fails ? `\n${fails} failed` : "\nAll call-back checks passed"); process.exit(fails ? 1 : 0);

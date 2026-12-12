@@ -15,10 +15,12 @@ const { onCall, onRequest, HttpsError } = require("firebase-functions/v2/https")
 const { defineSecret, defineString } = require("firebase-functions/params");
 const { setGlobalOptions } = require("firebase-functions/v2");
 const logger = require("firebase-functions/logger");
-const admin = require("firebase-admin");
+const { initializeApp } = require("firebase-admin/app");
+const { getAuth } = require("firebase-admin/auth");
+const { getFirestore } = require("firebase-admin/firestore");
 
-admin.initializeApp();
-const db = admin.firestore();
+initializeApp();
+const db = getFirestore();
 setGlobalOptions({ region: "asia-south1", maxInstances: 5 });
 
 const RAZORPAY_KEY_ID = defineString("RAZORPAY_KEY_ID", { default: "" });
@@ -161,12 +163,12 @@ exports.setStaff = onCall(async (req) => {
   const { email, makeAdmin } = req.data || {};
   if (typeof email !== "string" || !email.includes("@")) throw new HttpsError("invalid-argument", "Enter the staff member's login email.");
   let user;
-  try { user = await admin.auth().getUserByEmail(email.trim().toLowerCase()); }
+  try { user = await getAuth().getUserByEmail(email.trim().toLowerCase()); }
   catch { throw new HttpsError("not-found", "No account with that email. Ask them to register on the website first."); }
   if (user.uid === req.auth.uid) throw new HttpsError("failed-precondition", "You can't change your own rights.");
   const claims = { ...(user.customClaims || {}) };
   if (makeAdmin) claims.admin = true; else { delete claims.admin; delete claims.owner; }
-  await admin.auth().setCustomUserClaims(user.uid, claims);
+  await getAuth().setCustomUserClaims(user.uid, claims);
   const staffRef = db.collection("staff").doc(user.uid);
   if (makeAdmin) await staffRef.set({ email: user.email, name: user.displayName || "", addedAt: Date.now() });
   else await staffRef.delete();

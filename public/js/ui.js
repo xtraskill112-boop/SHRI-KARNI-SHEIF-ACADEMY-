@@ -6,6 +6,8 @@ export const fdate = t => t ? new Date(t).toLocaleDateString("en-IN", { day: "nu
 export const fshort = t => new Date(t).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 export const ftime = t => new Date(t).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 export const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+/** Only lets safe link types through (web pages, in-site pages, phone, email, WhatsApp, UPI). Blocks javascript: and data: links. */
+export const safeUrl = u => { const s = String(u ?? "").trim(); return /^(https?:\/\/|#\/|\/(?!\/)|tel:|mailto:|upi:)/i.test(s) ? s : "#"; };
 export const digits = s => String(s || "").replace(/\D/g, "");
 export const prettyPhone = p => { const d = digits(p); if (d.length === 11 && d[0] === "0") return "0" + d.slice(1, 6) + " " + d.slice(6); if (d.length === 12 && d.startsWith("91")) return "+91 " + d.slice(2, 7) + " " + d.slice(7); if (d.length === 10) return d.slice(0, 5) + " " + d.slice(5); return p || ""; };
 export const addMonths = (t, m) => { const d = new Date(t); d.setMonth(d.getMonth() + m); return d.getTime(); };
@@ -147,7 +149,10 @@ export async function shrinkImage(file, max = 1400, quality = .82) {
   return blob && blob.size < file.size ? new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" }) : file;
 }
 export function downloadCSV(name, rows) {
-  const csv = rows.map(r => r.map(v => { const s = String(v ?? ""); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(",")).join("\n");
+  // Text that starts with = + - @ (or a tab / return) is opened by Excel as a formula, so a student could plant one in
+  // their name. Such text gets a leading ' so it shows as plain text (OWASP "CSV injection"). Numbers are left as they are.
+  const cell = v => { let s = String(v ?? ""); if (typeof v === "string" && /^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const csv = rows.map(r => r.map(cell).join(",")).join("\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" }));
   a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);

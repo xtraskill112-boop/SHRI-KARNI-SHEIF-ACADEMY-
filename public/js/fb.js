@@ -1,6 +1,6 @@
 // Firebase setup. On Firebase Hosting the config comes from /__/firebase/init.json automatically.
 // On localhost it talks to the local emulators (npm run emulators).
-const V = "11.10.0";
+const V = "13.5.0";
 const base = `https://www.gstatic.com/firebasejs/${V}`;
 const [appM, authM, fsM, stM, fnM] = await Promise.all([
   import(`${base}/firebase-app.js`), import(`${base}/firebase-auth.js`), import(`${base}/firebase-firestore.js`),

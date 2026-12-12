@@ -11,7 +11,7 @@
  */
 import { createRequire } from "node:module";
 const require = createRequire(new URL("../functions/package.json", import.meta.url));
-const admin = require("firebase-admin");
+const { initializeApp } = require("firebase-admin/app"), { getAuth } = require("firebase-admin/auth"), { getFirestore, FieldValue } = require("firebase-admin/firestore");
 
 const username = (process.env.ADMIN_USERNAME || "Omkarshing94").trim();
 const password = process.env.ADMIN_PASSWORD || "";
@@ -25,22 +25,22 @@ if (!/^[A-Za-z0-9._-]{3,40}$/.test(username)) {
   process.exit(1);
 }
 
-admin.initializeApp(projectId ? { projectId } : undefined);
+initializeApp(projectId ? { projectId } : undefined);
 const email = `${username.toLowerCase()}@admin.shrikarniacademy.in`;
 // Spaces are ignored in admin passwords so "89496 55094" and "8949655094" both work.
 const pass = password.replace(/\s/g, "");
 
 let user;
 try {
-  user = await admin.auth().getUserByEmail(email);
-  await admin.auth().updateUser(user.uid, { password: pass, displayName: username, disabled: false });
+  user = await getAuth().getUserByEmail(email);
+  await getAuth().updateUser(user.uid, { password: pass, displayName: username, disabled: false });
   console.log(`Updated admin login "${username}".`);
 } catch (e) {
   if (e.code !== "auth/user-not-found") throw e;
-  user = await admin.auth().createUser({ email, password: pass, displayName: username, emailVerified: true });
+  user = await getAuth().createUser({ email, password: pass, displayName: username, emailVerified: true });
   console.log(`Created admin login "${username}".`);
 }
-await admin.auth().setCustomUserClaims(user.uid, { admin: true, owner: true });
-await admin.firestore().collection("staff").doc(user.uid).set({ email, name: username, owner: true, addedAt: Date.now() }, { merge: true });
+await getAuth().setCustomUserClaims(user.uid, { admin: true, owner: true });
+await getFirestore().collection("staff").doc(user.uid).set({ email, name: username, owner: true, addedAt: Date.now() }, { merge: true });
 console.log("Admin rights set. Log in at <your website>/#/admin");
 process.exit(0);

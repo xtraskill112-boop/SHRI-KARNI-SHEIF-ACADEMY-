@@ -21,7 +21,8 @@ service firebase.storage {
     match /proofs/{uid}/{file} {
       allow read: if isAdmin() || (request.auth != null && request.auth.uid == uid);
       allow create: if request.auth != null && request.auth.uid == uid
-        && request.resource.size < 5 * 1024 * 1024 && request.resource.contentType.matches('image/.*');
+        && request.resource.size < 5 * 1024 * 1024 && request.resource.contentType.matches('image/(jpeg|png|webp)');
+      // Only plain photo types: an SVG "image" can carry script, so it is refused here.
       allow delete: if isAdmin();
     }
   }

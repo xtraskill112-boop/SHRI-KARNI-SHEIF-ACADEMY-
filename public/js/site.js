@@ -1,6 +1,6 @@
 // Public website: header, footer, home, course page, sign-in pages, checkout.
 import { S, canOpenCourse, canOpenLesson, accessOf, courseProgress, needsEmailOtp, sendEmailOtp, verifyEmailOtp, register, login, googleLogin, resetPassword, logout, sendEnquiry, submitUpiPayment, callbackEnabled, requestCallback, fingerprintAvailable, fingerprintLogin, fingerprintEmail, gatewayStatus, createOrder, verifyPayment, friendly } from "./data.js";
-import { esc, inr, fdate, digits, prettyPhone, hrs, totalMinutes, ic, avatar, cover, dishSVG, courseTheme, CATEGORIES, logoHTML, toast, qrSVG, smooth } from "./ui.js";
+import { esc, inr, fdate, digits, prettyPhone, hrs, totalMinutes, ic, avatar, cover, dishSVG, courseTheme, CATEGORIES, logoHTML, toast, qrSVG, smooth, safeUrl } from "./ui.js";
 
 export const go = h => { if (location.hash !== h) location.hash = h; else window.dispatchEvent(new HashChangeEvent("hashchange")); };
 export const actions = {}, forms = {};
@@ -69,7 +69,7 @@ export function footer() {
         <div class="foot-cta"><a class="btn btn-light btn-sm" href="tel:${esc(digits(s.phone))}">${ic("phone")}${esc(prettyPhone(s.phone))}</a><a class="btn btn-wa btn-sm" href="${waLink()}" target="_blank" rel="noopener">${ic("chat")}WhatsApp</a></div></div>
       <div><h2 class="foot-h">Courses</h2>${S.courses.slice(0, 6).map(c => `<a href="#/course/${esc(c.id)}">${esc(c.title)}</a>`).join("") || `<a href="#/" data-then="courses">All courses</a>`}</div>
       <div><h2 class="foot-h">Academy</h2><a href="#/" data-then="fees">Pricing</a><a href="#/" data-then="how">How it works</a><a href="#/" data-then="about">About us</a><a href="#/" data-then="faq">FAQ</a><a href="#/" data-then="contact">Contact</a></div>
-      <div><h2 class="foot-h">Students</h2><a href="#/register">Create account</a><a href="#/login">Log in</a><a href="#/dashboard">My classes</a><a href="#/payments">Payment history</a>${social.map(([n, l]) => `<a href="${esc(l)}" target="_blank" rel="noopener">${n}</a>`).join("")}</div>
+      <div><h2 class="foot-h">Students</h2><a href="#/register">Create account</a><a href="#/login">Log in</a><a href="#/dashboard">My classes</a><a href="#/payments">Payment history</a>${social.map(([n, l]) => `<a href="${esc(safeUrl(l))}" target="_blank" rel="noopener">${n}</a>`).join("")}</div>
     </div>
     <div class="foot-bottom"><span>© ${new Date().getFullYear()} ${esc(s.name)}. All rights reserved.</span><span>${ic("clock")} ${esc(s.timings)} · <a href="#/admin">Staff login</a></span></div>
   </div>
@@ -165,7 +165,7 @@ export function viewHome(ui) {
     <div class="book-copy">
       <span class="eyebrow light">Talk to the academy</span><h2 id="contact-h">Not sure which course to pick?</h2>
       <p>Leave your number and the academy will call you back to help you choose.</p>
-      <ul><li>${ic("phone")}<a href="tel:${esc(digits(s.phone))}">${esc(prettyPhone(s.phone))}</a></li><li>${ic("chat")}<a href="${waLink()}" target="_blank" rel="noopener">Message on WhatsApp</a></li><li>${ic("clock")}${esc(s.timings)}</li>${s.address ? `<li>${ic("pin")}<span>${esc(s.address)}${s.mapLink ? ` · <a href="${esc(s.mapLink)}" target="_blank" rel="noopener">Map</a>` : ""}</span></li>` : ""}${s.email ? `<li>${ic("note")}<a href="mailto:${esc(s.email)}">${esc(s.email)}</a></li>` : ""}</ul>
+      <ul><li>${ic("phone")}<a href="tel:${esc(digits(s.phone))}">${esc(prettyPhone(s.phone))}</a></li><li>${ic("chat")}<a href="${waLink()}" target="_blank" rel="noopener">Message on WhatsApp</a></li><li>${ic("clock")}${esc(s.timings)}</li>${s.address ? `<li>${ic("pin")}<span>${esc(s.address)}${s.mapLink ? ` · <a href="${esc(safeUrl(s.mapLink))}" target="_blank" rel="noopener">Map</a>` : ""}</span></li>` : ""}${s.email ? `<li>${ic("note")}<a href="mailto:${esc(s.email)}">${esc(s.email)}</a></li>` : ""}</ul>
     </div>
     <form class="book-card form" data-form="enquiry" novalidate aria-labelledby="enq-title">
       <div class="bc-head"><h3 id="enq-title">${callbackEnabled() ? "Get a call in 1 minute" : "Book a free call back"}</h3><p>${callbackEnabled() ? "Fill in your details and the academy's assistant will call you right away." : "Usually answered the same working day."}</p></div>
