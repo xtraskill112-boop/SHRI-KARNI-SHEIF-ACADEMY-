@@ -58,4 +58,22 @@ const t3 = idToken({ ...claims, sub: "u3" }); await call("/send", t3); const c3 
 const wrong = c3 === "999999" ? "888888" : "999999";
 for (let i = 0; i < 5; i++) await call("/verify", t3, { code: wrong });
 [st, j] = await call("/verify", t3, { code: c3 }); check("After 5 wrong tries even the right code is refused", st === 400 && j.error === "locked");
+// Night-time call-back request: queued for the start of the next calling window, nobody is called now.
+// The calling window is set to the coming hour, so this always runs "outside hours" whatever the time.
+let patched = null;
+const mockFetch = globalThis.fetch, fsBase = `https://firestore.googleapis.com/v1/projects/${pid}/databases/(default)/documents`;
+globalThis.fetch = async (url, init = {}) => {
+  url = String(url);
+  if (url === fsBase + "/settings/site") return new Response(JSON.stringify({ fields: {} }));
+  if (url === fsBase + "/enquiries/nightEnquiry1234") return new Response(JSON.stringify({ fields: { name: { stringValue: "Asha" }, phone: { stringValue: "9876543210" } }, createTime: new Date().toISOString() }));
+  if (url.startsWith(fsBase + "/enquiries/nightEnquiry1234?")) { patched = { url, auth: init.headers.authorization, body: JSON.parse(init.body) }; return new Response("{}"); }
+  if (url.includes("omnidim")) throw new Error("no call may be placed at night");
+  return mockFetch(url, init);
+};
+const hIST = new Date(Date.now() + 5.5 * 3600e3).getUTCHours(), [from, to] = hIST < 22 ? [hIST + 1, hIST + 2] : [0, 1];
+const nres = await worker.fetch(new Request("https://skca-otp.x.workers.dev/callback", { method: "POST", headers: { origin, "content-type": "application/json" }, body: JSON.stringify({ enquiryId: "nightEnquiry1234" }) }),
+  { ...env, OMNI_API_KEY: "omni-test", CALL_FROM_HOUR: String(from), CALL_TO_HOUR: String(to) });
+const nout = await nres.json(), nf = patched?.body.fields || {}, dueAt = Number(nf.autoCallDue?.integerValue), dueIST = new Date(dueAt + 5.5 * 3600e3);
+check("Night-time enquiry is queued for the next calling hour, not called now", nout.reason === "after-hours" && nf.autoCall?.stringValue === "morning" && dueAt > Date.now() && dueAt - Date.now() <= 24 * 3600e3
+  && dueIST.getUTCHours() === from && dueIST.getUTCMinutes() === 0 && /^AI will call at \d+:00 [ap]m$/.test(nf.autoCallNote?.stringValue) && patched.auth === "Bearer ya29.test", JSON.stringify(nf));
 console.log(fails ? fails + " failed" : "All production-path checks passed"); process.exit(fails ? 1 : 0);

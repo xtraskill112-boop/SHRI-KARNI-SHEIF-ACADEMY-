@@ -14,6 +14,11 @@ OMNI_AGENT_ID = ""
 CALLBACK_DAILY_LIMIT = "20"
 CALL_FROM_HOUR = "9"
 CALL_TO_HOUR = "21"
+CALLBACK_MAX_TRIES = "3"
+
+# Every 5 minutes: morning calls for enquiries that came in at night, retries of unanswered calls, call results.
+[triggers]
+crons = ["*/5 * * * *"]
 
 [[kv_namespaces]]
 binding = "OTP"

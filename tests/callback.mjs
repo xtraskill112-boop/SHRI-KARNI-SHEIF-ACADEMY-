@@ -16,12 +16,15 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const calls = [];
 let failDispatch = false; // set to make the mock refuse calls the way a wrong API key does
 const agents = []; // the mock account starts with no agents: the worker must create the call-back agent itself
+const logs = []; // call results the mock call log returns (the test adds them as if the calls had ended)
+let reqN = 777;
 const mock = http.createServer((req, res) => { let b = ""; req.on("data", d => b += d).on("end", () => {
   const call = { url: req.url, method: req.method, auth: req.headers.authorization, body: JSON.parse(b || "{}") }; calls.push(call); res.setHeader("content-type", "application/json");
   if (req.url.startsWith("/agents?")) return res.end(JSON.stringify({ bots: agents, total_records: agents.length }));
   if (req.url === "/agents/create") { const a = { id: 5150 + agents.length, name: call.body.name }; agents.push(a); return res.end(JSON.stringify({ ...a, status: "Completed" })); }
+  if (req.url.startsWith("/calls/logs")) { const to = new URL(req.url, "http://x").searchParams.get("to_number"); return res.end(JSON.stringify({ call_log_data: logs.filter(l => l.to_number === to) })); }
   if (failDispatch) { res.statusCode = 401; return res.end(JSON.stringify({ message: "Invalid API key" })); }
-  res.end(JSON.stringify({ success: true, requestId: 777, status: "dispatched" }));
+  res.end(JSON.stringify({ success: true, requestId: reqN++, status: "dispatched" }));
 }); }).listen(8799);
 
 await db.doc("settings/site").set({ otpUrl: "http://127.0.0.1:8787", callbackReady: true, callbackOn: true, phone: "08949655094" }, { merge: true });
@@ -66,6 +69,35 @@ check("Unknown enquiry is refused", r1.status === 404);
 const r2 = await fetch("http://127.0.0.1:8787/callback", { method: "POST", headers: { origin: "https://evil.example", "content-type": "application/json" }, body: "{}" });
 check("Other websites are refused", r2.status === 403);
 
+// Scheduled job (cron): night-time enquiry → morning call, retry when not answered, result for the admin
+const tick = async () => { await fetch("http://127.0.0.1:8787/__scheduled?cron=*%2F5+*+*+*+*"); await wait(2000); };
+const due = () => ({ autoCallDue: Date.now() - 1000 });
+const ph3 = "6" + String(Date.now() + 11).slice(-9);
+const qref = await db.collection("enquiries").add({ name: "Suman Rathore", phone: ph3, msg: "Bakery", createdAt: Date.now(), status: "new", autoCall: "morning", autoCallNote: "AI will call at 9:00 am", ...due() });
+const q = async () => (await qref.get()).data();
+let n1 = calls.length; await tick(); let d = await q();
+const c1 = calls.slice(n1).find(x => x.url === "/calls/dispatch");
+check("Morning: a night-time enquiry is called by the scheduled job", c1?.body.to_number === "+91" + ph3 && c1?.body.metadata.enquiry_id === qref.id && d.autoCall === "placed" && d.autoCallTries === 1 && d.autoCallDue > Date.now(), JSON.stringify(d));
+logs.push({ id: 9001, to_number: "+91" + ph3, call_status: "no-answer", total_call_duration_seconds: 0, metadata: { enquiry_id: qref.id } });
+await qref.update(due()); await tick(); d = await q();
+check("Not answered: a retry is set for about 30 minutes later", d.autoCall === "retry" && d.autoCallDue - Date.now() > 25 * 60e3 && d.autoCallDue - Date.now() < 31 * 60e3 && /^Not answered: AI will try again at \d+:\d\d [ap]m$/.test(d.autoCallNote), JSON.stringify(d));
+n1 = calls.length; await qref.update(due()); await tick(); d = await q();
+check("Retry: the same visitor is called again (the 6-hour rule doesn't block their own retry)", calls.slice(n1).some(x => x.url === "/calls/dispatch" && x.body.to_number === "+91" + ph3) && d.autoCall === "placed" && d.autoCallTries === 2, JSON.stringify(d));
+logs.push({ id: 9002, to_number: "+91" + ph3, call_status: "completed", total_call_duration_seconds: 87, metadata: { enquiry_id: qref.id } });
+await qref.update(due()); await tick(); d = await q();
+check("Answered: shown as 'AI call answered (1:27)' and nothing more is scheduled", d.autoCall === "answered" && d.autoCallNote === "AI call answered (1:27)" && d.autoCallDue === undefined, JSON.stringify(d));
+const ph4 = "6" + String(Date.now() + 13).slice(-9);
+const r4 = await db.collection("enquiries").add({ name: "Third Try", phone: ph4, createdAt: Date.now(), status: "new", autoCall: "placed", autoCallTries: 3, autoCallAt: Date.now(), ...due() });
+logs.push({ id: 9003, to_number: "+91" + ph4, call_status: "busy", metadata: { enquiry_id: r4.id } });
+n1 = calls.length; await tick(); d = (await r4.get()).data();
+check("After 3 tries the job stops and asks the admin to call", d.autoCall === "not answered: call manually" && d.autoCallNote === "Busy after 3 tries: call manually" && d.autoCallDue === undefined && calls.length === n1 + 1, JSON.stringify(d));
+const r5 = await db.collection("enquiries").add({ name: "Already Called", phone: "6" + String(Date.now() + 17).slice(-9), createdAt: Date.now(), status: "contacted", autoCall: "morning", ...due() });
+n1 = calls.length; await tick(); d = (await r5.get()).data();
+check("No morning call once the admin has marked the enquiry contacted", d.autoCall === "not called: already contacted" && d.autoCallDue === undefined && !calls.slice(n1).some(x => x.url === "/calls/dispatch"), JSON.stringify(d));
+const r6 = await db.collection("enquiries").add({ name: "Still Ringing", phone: "6" + String(Date.now() + 19).slice(-9), createdAt: Date.now(), status: "new", autoCall: "placed", autoCallTries: 1, autoCallAt: Date.now(), ...due() });
+await tick(); d = (await r6.get()).data();
+check("No result yet: the job looks again in 5 minutes", d.autoCall === "placed" && d.autoCallDue - Date.now() > 4 * 60e3, JSON.stringify(d));
+
 // A call that fails does not use up the visitor's limits
 failDispatch = true;
 for (let i = 0; i < 3; i++) {
@@ -86,6 +118,7 @@ await ap.goto(BASE + "/#/admin"); await ap.waitForSelector('[data-form="admin-lo
 await ap.fill("#ad-user", "Omkarshing94"); await ap.fill("#ad-pass", env2.ADMIN_PASSWORD); await ap.click('[data-form="admin-login"] [type=submit]');
 await ap.waitForSelector(".admin-nav", { timeout: 15000 });
 await ap.goto(BASE + "/#/admin/enquiries"); await ap.waitForSelector('[data-action="eq-ai-call"]', { timeout: 15000 });
+check("Admin sees the AI call result on the enquiry", /AI call answered \(1:27\)/.test(await ap.locator(".eq-card", { hasText: "Suman Rathore" }).first().textContent()));
 const card = ap.locator(".eq-card", { hasText: "Kavita Joshi" }).first();
 await card.locator('[data-action="eq-ai-call"]').click();
 await ap.waitForFunction(() => /Call not placed|AI call placed/.test(document.getElementById("toast")?.textContent || ""), null, { timeout: 15000 });
