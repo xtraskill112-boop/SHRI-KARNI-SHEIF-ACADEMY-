@@ -4,7 +4,7 @@
     "ignore": [
       "**/.*"
     ],
-    "cleanUrls": true,
+    "cleanUrls": false,
     "headers": [
       {
         "source": "**/*.@(js|css|svg|webmanifest)",
